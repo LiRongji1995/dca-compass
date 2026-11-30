@@ -22,3 +22,7 @@ dca_plan:
     VTI: 500
     QQQ: 300
     XLV: 100
+
+# 私有站点（dca-publish）：页面上传到 Cloudflare Pages，有密码门；计算仍在本机
+publish:
+  project: dca-compass       # Pages 项目名，网址为 https://<project>.pages.dev

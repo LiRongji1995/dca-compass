@@ -18,6 +18,8 @@ dca-update = "dca_compass.update:main"
 dca-portfolio = "dca_compass.portfolio:main"
 dca-signals = "dca_compass.signals:main"
 dca-dashboard = "dca_compass.dashboard.cli:main"
+dca-page = "dca_compass.report:main"
+dca-publish = "dca_compass.publish:main"
 
 [dependency-groups]
 dev = ["pytest>=8.0"]

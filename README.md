@@ -9,6 +9,7 @@
 - 定投记录：平均成本、累计投入、市值、收益率、XIRR
 - 提示：定投日提醒；回撤或估值达到阈值时标记“可考虑加码”
 - Streamlit 看板：总览 / 观察 / 单标的详情
+- 静态页面：一个 HTML 文件，可上传到 Cloudflare Pages 私有站点，手机上看（有密码门）
 
 ## 安装
 
@@ -30,6 +31,8 @@ uv run dca-update        # 更新行情和估值（首次约 30 秒，之后只�
 uv run dca-signals       # 终端查看定投提醒和加码提示
 uv run dca-portfolio     # 终端查看持仓和收益
 uv run dca-dashboard     # 启动看板，打开 http://127.0.0.1:8501
+uv run dca-page --open   # 生成静态页面 data/pages/index.html 并打开
+uv run dca-publish --deploy   # 生成页面并上传到私有站点（见下文）
 ```
 
 `dca-update` 的常用参数：
@@ -42,6 +45,23 @@ uv run dca-update --full              # 全量重新拉取
 建议每个交易日收盘后运行一次 `dca-update`（可以用 cron 或 launchd 定时）。估值分位依赖每天积累的 PE 快照，跑得越久越有意义。
 
 看板数据缓存 10 分钟；更新数据后点侧边栏的“重新加载数据”立即刷新。
+
+## 私有站点（手机上看）
+
+做法和龙脉一样：**计算全在本机**，只把生成好的静态页面上传到 Cloudflare Pages，前面有一道密码门。
+行情数据库、买入记录、配置都不离开本机；页面里的本机路径会被替换掉。
+
+```bash
+uv run dca-publish --new-password   # 首次：建 Pages 项目、生成密码、设到 Cloudflare，并上传一次
+uv run dca-publish --deploy         # 之后每次：重新生成页面并上传
+uv run dca-publish --show-password  # 在终端显示当前密码
+```
+
+- 网址是 `https://<project>.pages.dev`，项目名在 `settings.yaml` 的 `publish.project`（默认 `dca-compass`）
+- 需要 Node（用 `npx wrangler@3`），并且 wrangler 已登录你的 Cloudflare 账户（`npx wrangler@3 login`）
+- 密码存在 `data/publish/password.txt`（权限 600，不进 Git）；换密码就再跑一次 `--new-password`，已登录的设备会失效
+- 输入一次密码后 30 天内不用再输
+- 页面跟随系统浅色/深色；最上方列出数据问题（缺行情、行情过期、PE 样本不足、用的是示例记录）
 
 ## 配置
 
@@ -93,7 +113,7 @@ signals:
 
 ```
 config/                 配置与示例买入记录
-data/                   SQLite 数据库（不进 Git）
+data/                   SQLite 数据库、生成的页面、站点密码（不进 Git）
 src/dca_compass/
   providers/            数据源接口与 yfinance 实现
   storage.py            SQLite 读写
@@ -102,6 +122,9 @@ src/dca_compass/
   portfolio.py          成本、收益、XIRR
   signals.py            定投提醒、加码标记
   dashboard/            Streamlit 看板
+  report.py             dca-page：静态 HTML 页面
+  publish.py            dca-publish：上传到 Cloudflare Pages
+  site/_middleware.js   私有站点的密码门
 tests/                  pytest
 ```
 
