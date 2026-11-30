@@ -64,6 +64,10 @@ def export(src: Path, out: Path) -> dict:
     files = list(src.glob("*.html"))
     for p in files:
         (out / p.name).write_text(scrub(p.read_text(encoding="utf-8")), encoding="utf-8")
+    from .report import HISTORY_DIR
+    if (src / HISTORY_DIR).is_dir():  # 每个标的的全部历史（点开大图时才加载）
+        shutil.copytree(src / HISTORY_DIR, out / HISTORY_DIR)
+        files += list((src / HISTORY_DIR).glob("*.json"))
     (out / "_headers").write_text(HEADERS)
     (out / "robots.txt").write_text(ROBOTS)
     functions = out.parent / "functions"

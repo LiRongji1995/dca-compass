@@ -43,3 +43,11 @@ def transactions_path() -> Path:
     """优先用个人的 transactions.csv，不存在时退回示例文件。"""
     real = CONFIG_DIR / "transactions.csv"
     return real if real.exists() else CONFIG_DIR / "transactions.example.csv"
+
+
+def load_events() -> dict:
+    """config/events.yaml：分类和重大事件。没有这个文件时返回空。"""
+    if not (CONFIG_DIR / "events.yaml").exists():
+        return {"categories": {}, "events": []}
+    raw = _read_yaml("events.yaml")
+    return {"categories": raw.get("categories") or {}, "events": raw.get("events") or []}

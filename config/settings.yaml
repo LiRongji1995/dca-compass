@@ -1,7 +1,7 @@
 data:
   provider: yfinance        # 数据源，以后可换
   db_path: data/dca.db
-  start_date: "2000-01-01"   # 首次拉取的起始日期
+  start_date: "1900-01-01"   # 首次拉取的起始日期：尽量早，数据源从各标的上市第一天给起
   retries: 3                 # 单个标的失败重试次数
 
 valuation:

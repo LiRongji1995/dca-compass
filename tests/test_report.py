@@ -30,43 +30,51 @@ def _store(tmp_path) -> Storage:
     return store
 
 
-def _tx() -> pd.DataFrame:
-    return pd.DataFrame({"date": pd.to_datetime(["2024-01-16", "2024-06-17"]), "symbol": ["VTI", "VTI"],
-                         "amount": [500.0, 500.0], "price": [250.0, 300.0], "shares": [2.0, 500 / 300],
-                         "fee": [0.0, 0.0], "cost": [500.0, 500.0]})
-
-
-WATCH = [Symbol("VTI", "index", name="全市场"), Symbol("QQQ", "index", name="纳指100"), Symbol("SPY", "index")]
+WATCH = [Symbol("VTI", "index", name="全市场"), Symbol("QQQ", "sector", sector="Technology"), Symbol("SPY", "index")]
+EVENTS = {"categories": {"crisis": "金融危机与市场冲击", "fed": "美联储（货币政策）"},
+          "events": [{"date": date(2024, 3, 1), "cat": "crisis", "title": "测试 </script> 事件", "detail": "说明"},
+                     {"date": date(2024, 3, 2), "cat": "unknown", "title": "未知分类", "detail": "丢弃"}]}
 
 
 def test_collect_reports_missing_data_explicitly(tmp_path):
-    ctx = collect(_store(tmp_path), WATCH, SETTINGS, _tx(), True, TODAY)
+    ctx = collect(_store(tmp_path), WATCH, SETTINGS, TODAY)
     joined = "\n".join(ctx["issues"])
     assert "没有行情：SPY" in joined
-    assert "PE 快照不足" in joined and "没有 PE：QQQ" in joined
-    assert "示例买入记录" in joined
+    assert "PE（市盈率）记录不足" in joined and "没有 PE（市盈率）：QQQ" in joined
     assert "过期" not in joined
 
 
 def test_collect_flags_stale_prices(tmp_path):
-    ctx = collect(_store(tmp_path), WATCH, SETTINGS, _tx(), False, date(2025, 1, 10))
+    ctx = collect(_store(tmp_path), WATCH, SETTINGS, date(2025, 1, 10))
     assert any("已过期" in i for i in ctx["issues"])
 
 
 def test_build_page_contents(tmp_path):
-    ctx = collect(_store(tmp_path), WATCH, SETTINGS, _tx(), False, TODAY)
+    ctx = collect(_store(tmp_path), WATCH, SETTINGS, TODAY, EVENTS)
     page = build(ctx)
     assert page.startswith("<!doctype html>") and page.rstrip().endswith("</html>")
-    assert "可考虑加码（1）" in page and "QQQ" in page  # 下跌的 QQQ 触发
-    assert "持仓" in page and "XIRR" in page
-    assert page.count('<svg class="spark"') == 2
+    assert "回撤提醒" in page and "科技" in page          # 下跌的 QQQ 触发；行业名有中文
+    assert "定投" not in page and "持仓" not in page        # 只追踪走势
+    assert "PE（市盈率）" in page and "MA200（200日均线）" in page and "ETF（交易所交易基金）" in page
+    assert page.count('<svg class="spark') == 2
+    assert 'data-sym="VTI"' in page and 'id="sheet"' in page
     assert "/Users/" not in page
+    assert "测试 <\\/script> 事件" in page and "未知分类" not in page
 
 
-def test_build_without_transactions(tmp_path):
-    empty = _tx().iloc[0:0]
-    page = build(collect(_store(tmp_path), WATCH, SETTINGS, empty, False, TODAY))
-    assert "还没有买入记录" in page
+def test_write_history_files(tmp_path):
+    import json
+    from dca_compass.report import write
+    ctx = collect(_store(tmp_path), WATCH, SETTINGS, TODAY)
+    write(ctx, tmp_path / "pages")
+    h = json.loads((tmp_path / "pages" / "h" / "VTI.json").read_text())
+    assert len(h["t"]) == len(h["c"]) == len(h["m"]) > 300
+    assert h["m"][0] is None and h["m"][-1] is not None    # MA200 前 199 天没有值
+
+
+def test_build_without_data(tmp_path):
+    page = build(collect(Storage(tmp_path / "e.db"), WATCH, SETTINGS, TODAY))
+    assert "还没有行情数据" in page
 
 
 def test_export_scrubs_paths_and_adds_gate(tmp_path):

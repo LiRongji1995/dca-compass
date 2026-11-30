@@ -29,6 +29,21 @@ def max_drawdown(s: pd.Series) -> tuple[float, pd.Timestamp | None]:
     return float(dd.min()), dd.idxmin()
 
 
+def cagr(s: pd.Series, years: float | None = None) -> float:
+    """年化收益率（复权价，含分红）。years=None 为上市以来；历史不够 years 年时为 NaN。"""
+    if len(s) < 2:
+        return float("nan")
+    if years is None:
+        start = s.index[0]
+    else:
+        start = s.index[-1] - pd.DateOffset(years=years)
+        if s.index[0] > start + pd.Timedelta(days=7):
+            return float("nan")
+        s = s[start:]
+    span = (s.index[-1] - s.index[0]).days / 365.25
+    return (s.iloc[-1] / s.iloc[0]) ** (1 / span) - 1 if span > 0 else float("nan")
+
+
 def price_metrics(prices: pd.DataFrame) -> dict:
     close, adj = prices["close"].dropna(), prices["adj_close"].dropna()
     last = close.index[-1]
@@ -46,6 +61,10 @@ def price_metrics(prices: pd.DataFrame) -> dict:
         "dd_52w": close.iloc[-1] / high_52w - 1,
         "max_dd": mdd,
         "max_dd_date": mdd_date,
+        "cagr_10y": cagr(adj, 10),
+        "cagr_20y": cagr(adj, 20),
+        "cagr_all": cagr(adj),
+        "first_date": adj.index[0],
     }
 
 
@@ -83,4 +102,4 @@ def compute_all(store: Storage, watchlist: list[Symbol], settings: dict) -> pd.D
             **price_metrics(prices),
             **valuation_metrics(store.load_valuations(s.symbol), years, min_samples),
         })
-    return pd.DataFrame(rows).set_index("symbol")
+    return pd.DataFrame(rows).set_index("symbol") if rows else pd.DataFrame()

@@ -58,9 +58,9 @@ def add_flags(metrics: pd.DataFrame, rules: dict) -> pd.DataFrame:
         if r["dd_flag"]:
             out.append(f"距52周高点 {r['dd_52w']:.0%}")
         if r["val_flag"]:
-            out.append(f"PE 分位 {r['pe_pct']:.0%}")
+            out.append(f"PE（市盈率）分位 {r['pe_pct']:.0%}")
         if r["below_ma200"]:
-            out.append(f"低于200日线 {r['ma200_dev']:.0%}")
+            out.append(f"低于 MA200（200日均线）{r['ma200_dev']:.0%}")
         return "；".join(out)
 
     m["reasons"] = m.apply(reasons, axis=1) if len(m) else pd.Series(dtype=str)
@@ -68,21 +68,15 @@ def add_flags(metrics: pd.DataFrame, rules: dict) -> pd.DataFrame:
 
 
 def main() -> None:
-    from .config import db_path, load_settings, load_watchlist, transactions_path
+    from .config import db_path, load_settings, load_watchlist
     from .metrics import compute_all
-    from .portfolio import load_transactions
     from .storage import Storage
 
     settings = load_settings()
-    r = dca_reminder(date.today(), settings.get("dca_plan", {}), load_transactions(transactions_path()))
-    print(f"下一个定投日: {r['next_date']}（{r['days_until']} 天后）" + ("  ← 该准备定投了" if r["remind"] else ""))
-    for a in r["allocations"]:
-        status = "本月已买" if a["bought_this_month"] else ("逾期未买" if a["overdue"] else "待买")
-        print(f"  {a['symbol']:6} ${a['amount']:>8,.0f}  {status}")
 
     flagged = add_flags(compute_all(Storage(db_path()), load_watchlist(), settings), settings.get("signals", {}))
     flagged = flagged[flagged["consider_add"]].sort_values("dd_52w")
-    print(f"\n可考虑加码（{len(flagged)}）:")
+    print(f"回撤提醒（{len(flagged)}）:")
     for sym, row in flagged.iterrows():
         print(f"  {sym:6} {row['reasons']}")
 

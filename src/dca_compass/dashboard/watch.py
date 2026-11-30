@@ -12,7 +12,7 @@ rules = data.settings().get("signals", {})
 # 筛选和排序放在一行
 SORTS = {
     "距52周高点回撤（深→浅）": ("dd_52w", True),
-    "PE 分位（低→高）": ("pe_pct", True),
+    "PE（市盈率）分位（低→高）": ("pe_pct", True),
     "200日线偏离（低→高）": ("ma200_dev", True),
     "年涨跌幅（低→高）": ("ret_1y", True),
     "历史最大回撤（深→浅）": ("max_dd", True),
@@ -21,7 +21,7 @@ c = st.columns([2, 2, 3, 1.4])
 kinds = c[0].multiselect("类型", list(data.KIND_LABELS.values()), placeholder="全部")
 sectors = c[1].multiselect("行业", sorted(m["sector"].dropna().unique()), placeholder="全部")
 sort_label = c[2].selectbox("排序", list(SORTS))
-only_flagged = c[3].toggle("只看加码提示")
+only_flagged = c[3].toggle("只看回撤提醒")
 
 view = m
 if kinds:
@@ -37,11 +37,11 @@ COLUMNS = {
     "kind_label": "类型", "sector": "行业", "price": "现价",
     "ret_1d": "日", "ret_1m": "月", "ret_1y": "年",
     "ma200_dev": "偏离200日线", "dd_52w": "距52周高点", "max_dd": "最大回撤",
-    "pe": "PE", "forward_pe": "远期PE", "pe_pct": "PE分位", "reasons": "提示",
+    "pe": "PE（市盈率）", "forward_pe": "远期PE（预期市盈率）", "pe_pct": "PE分位（市盈率历史分位）", "reasons": "提示",
 }
 PCT = ["ret_1d", "ret_1m", "ret_1y", "ma200_dev", "dd_52w", "max_dd", "pe_pct"]
 
-# 高亮：触发加码阈值的单元格用蓝色，低于200日线用浅黄色；“提示”列给出文字原因
+# 高亮：触发回撤提醒阈值的单元格用蓝色，低于200日线用浅黄色；“提示”列给出文字原因
 ADD = "background-color: rgba(42, 120, 214, 0.22)"
 WEAK = "background-color: rgba(250, 178, 25, 0.18)"
 
@@ -72,8 +72,8 @@ styler = (
 )
 
 st.caption(
-    f"共 {len(view)} 个标的。蓝底：触发加码阈值（回撤 ≥ {rules.get('drawdown_from_high', 0):.0%} "
-    f"或 PE 分位 ≤ {rules.get('valuation_percentile', 0):.0%}）；黄底：低于 200 日线。点选一行可查看详情。"
+    f"共 {len(view)} 个标的。蓝底：触发回撤提醒（回撤 ≥ {rules.get('drawdown_from_high', 0):.0%} "
+    f"或 PE（市盈率）分位 ≤ {rules.get('valuation_percentile', 0):.0%}）；黄底：低于 MA200（200日均线）。点选一行可查看详情。"
 )
 event = st.dataframe(
     styler,

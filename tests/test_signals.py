@@ -53,8 +53,8 @@ def test_add_flags():
     f = add_flags(metrics, rules)
     assert list(f["consider_add"]) == [True, True, False, True]
     assert list(f["below_ma200"]) == [True, False, False, True]
-    assert f.loc["A", "reasons"] == "距52周高点 -20%；低于200日线 -10%"
-    assert f.loc["B", "reasons"] == "PE 分位 10%"
+    assert f.loc["A", "reasons"] == "距52周高点 -20%；低于 MA200（200日均线）-10%"
+    assert f.loc["B", "reasons"] == "PE（市盈率）分位 10%"
     assert f.loc["C", "reasons"] == ""
 
     f = add_flags(metrics, {})  # 没配阈值时不标记

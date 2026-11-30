@@ -5,8 +5,7 @@ import sys
 import time
 from datetime import date, timedelta
 
-from .config import db_path, load_settings, load_watchlist, transactions_path
-from .portfolio import load_transactions
+from .config import db_path, load_settings, load_watchlist
 from .providers import PriceProvider, get_provider
 from .storage import Storage
 
@@ -71,10 +70,8 @@ def run(symbols: list[str], store: Storage, provider: PriceProvider,
 
 
 def all_symbols() -> list[str]:
-    """观察列表 + 买入记录里出现的代码（去重，保持顺序）。"""
-    symbols = [s.symbol for s in load_watchlist()]
-    symbols += list(load_transactions(transactions_path())["symbol"].unique())
-    return list(dict.fromkeys(symbols))
+    """观察列表里的代码（去重，保持顺序）。"""
+    return list(dict.fromkeys(s.symbol for s in load_watchlist()))
 
 
 def main() -> None:

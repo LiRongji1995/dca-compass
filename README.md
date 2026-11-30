@@ -1,15 +1,15 @@
 # dca-compass
 
-个人美股定投（DCA）追踪工具：记录成本、观察估值和回撤，帮助坚持纪律。
+个人美股走势追踪工具：大盘和行业的长期走势、回撤和估值，配合历史重大事件看市场。
+（项目最初为定投设计，2026-11-30 起先只追踪走势；定投相关的代码 `portfolio.py`、`dca-portfolio` 暂时保留但不在页面上显示。）
 
 **它只做提示，不做择时，也不自动交易。**
 
-- 每日拉取股指 ETF、行业 ETF、龙头个股的日线行情，存在本地 SQLite
-- 指标：涨跌幅、200 日均线偏离、52 周回撤、历史最大回撤、PE 及历史分位
-- 定投记录：平均成本、累计投入、市值、收益率、XIRR
-- 提示：定投日提醒；回撤或估值达到阈值时标记“可考虑加码”
-- Streamlit 看板：总览 / 观察 / 单标的详情
-- 静态页面：一个 HTML 文件，可上传到 Cloudflare Pages 私有站点，手机上看（有密码门）
+- 每日拉取指数 ETF（交易所交易基金）和行业 ETF 的日线行情，从各自上市第一天开始（约 1998 年起），存在本地 SQLite
+- 指标：涨跌幅、10 年 / 20 年 / 上市以来年化收益、偏离 MA200（200日均线）、距 52 周高点回撤、历史最大回撤、PE（市盈率）及历史分位
+- 走势大图：点开任一标的看全部历史，可缩放、拖动、切换对数坐标，并标出 130 多个历史重大事件（分 8 类，点开看详情和事后涨跌）
+- 回撤提醒：距 52 周高点回撤或 PE 分位达到阈值时标出
+- 静态页面：可上传到 Cloudflare Pages 私有站点，手机上看（有密码门）；另有本机 Streamlit 看板
 
 ## 安装
 
@@ -28,10 +28,9 @@ uv sync
 
 ```bash
 uv run dca-update        # 更新行情和估值（首次约 30 秒，之后只补新交易日）
-uv run dca-signals       # 终端查看定投提醒和加码提示
-uv run dca-portfolio     # 终端查看持仓和收益
+uv run dca-signals       # 终端查看回撤提醒
 uv run dca-dashboard     # 启动看板，打开 http://127.0.0.1:8501
-uv run dca-page --open   # 生成静态页面 data/pages/index.html 并打开
+uv run dca-page --open   # 生成静态页面并在本机浏览器预览（Ctrl+C 停止）
 uv run dca-publish --deploy   # 生成页面并上传到私有站点（见下文）
 ```
 
@@ -66,7 +65,7 @@ uv run dca-schedule uninstall   # 卸载
 ## 私有站点（手机上看）
 
 做法和龙脉一样：**计算全在本机**，只把生成好的静态页面上传到 Cloudflare Pages，前面有一道密码门。
-行情数据库、买入记录、配置都不离开本机；页面里的本机路径会被替换掉。
+行情数据库和配置都不离开本机（上传的只有页面和画图用的每日收盘价）；页面里的本机路径会被替换掉。
 
 ```bash
 uv run dca-publish --new-password   # 首次：建 Pages 项目、生成密码、设到 Cloudflare，并上传一次
@@ -91,28 +90,9 @@ uv run dca-publish --show-password  # 在终端显示当前密码
 
 | 文件 | 内容 |
 |---|---|
-| `watchlist.yaml` | 追踪的标的：股指 ETF、行业 ETF、按行业分组的个股 |
-| `settings.yaml` | 数据源与存储路径、估值回看年数、提示阈值、定投计划 |
-| `transactions.csv` | 你的买入记录（不进 Git，见下文） |
-
-### 买入记录
-
-```bash
-cp config/transactions.example.csv config/transactions.csv
-```
-
-然后用任意编辑器或 Excel 编辑 `config/transactions.csv`，每笔买入一行：
-
-```csv
-date,symbol,amount,price,shares,fee
-2024-01-16,VTI,500.00,236.01,2.1186,0
-2024-04-15,VTI,500.00,249.89,,0
-```
-
-- `amount` 是成交金额（不含手续费），总投入 = `amount` + `fee`
-- `amount` 和 `shares` 可以只填一个，另一个按 `price` 推算
-- 没有 `transactions.csv` 时，程序会使用示例文件，看板上会有提示
-- 买入记录里出现、但不在观察列表里的代码，`dca-update` 也会一并拉取
+| `watchlist.yaml` | 追踪的标的：指数 ETF、行业 ETF（个股已去掉，需要时按注释加回） |
+| `settings.yaml` | 数据源与存储路径、估值回看年数、提示阈值 |
+| `events.yaml` | 走势大图上的重大事件：分类和每条事件的日期、标题、说明，可随意增删改 |
 
 ### 提示阈值
 
@@ -120,7 +100,7 @@ date,symbol,amount,price,shares,fee
 signals:
   drawdown_from_high: 0.15   # 距 52 周高点回撤 >= 15%
   valuation_percentile: 0.20 # PE 处于过去 N 年 20% 分位以下
-  below_ma200: true          # 低于 200 日均线时高亮（仅作说明，不单独触发加码）
+  below_ma200: true          # 低于 MA200（200日均线）时写进原因（不单独触发提醒）
 ```
 
 ## 指标口径
@@ -129,12 +109,13 @@ signals:
 - 涨跌幅、历史最大回撤用**复权价**，包含分红
 - 周 / 月 / 年涨跌幅按日历回推，取当天或之前最近一个交易日
 - PE 分位 = 过去 N 年的 PE 快照中 ≤ 当前值的比例；快照少于 `min_samples` 时不计算
-- XIRR 按实际天数 / 365 年化；刚开始定投时数值波动大属于正常
+- 年化收益用复权价（含分红）按实际天数计算；历史不足 10 年 / 20 年的显示“—”
+- 走势大图和事件的事后涨跌用收盘价（不含分红），相对事件前一个交易日收盘，按交易日计
 
 ## 目录结构
 
 ```
-config/                 配置与示例买入记录
+config/                 观察列表、设置、重大事件
 data/                   SQLite 数据库、生成的页面、站点密码（不进 Git）
 src/dca_compass/
   providers/            数据源接口与 yfinance 实现
@@ -142,9 +123,9 @@ src/dca_compass/
   update.py             dca-update：增量更新、重试
   metrics.py            行情与估值指标
   portfolio.py          成本、收益、XIRR
-  signals.py            定投提醒、加码标记
+  signals.py            回撤提醒
   dashboard/            Streamlit 看板
-  report.py             dca-page：静态 HTML 页面
+  report.py             dca-page：静态页面和走势大图
   publish.py            dca-publish：上传到 Cloudflare Pages
   site/_middleware.js   私有站点的密码门
   schedule.py           dca-schedule：每日定时任务
@@ -164,8 +145,7 @@ uv run pytest
 
 ## 已知限制
 
-- 只记录买入，不支持卖出
-- 分红按复权价计入涨跌幅，但不计入持仓市值
-- 定投日遇周末顺延到周一，不处理美股节假日
+- ETF（交易所交易基金）的历史最早只到上市日（约 1993–2001 年），更长的历史要用指数本身（例如标普 500 指数从 1927 年起）
+- 重大事件清单是人工整理的初版，可能有遗漏或日期出入，直接改 `config/events.yaml`
 - yfinance 只提供当前 PE，历史分位需要靠每日快照积累；多数 ETF 没有远期 PE
 - yfinance 是非官方接口，偶尔会失败或限流；失败的代码会被列出，重跑即可

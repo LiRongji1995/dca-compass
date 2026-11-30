@@ -8,7 +8,7 @@ from dca_compass.dashboard import data
 
 HERE = Path(__file__).parent
 
-st.set_page_config(page_title="DCA Compass", page_icon="🧭", layout="wide")
+st.set_page_config(page_title="Compass", page_icon="🧭", layout="wide")
 
 pages = [
     st.Page(HERE / "overview.py", title="总览", icon="📊", default=True),

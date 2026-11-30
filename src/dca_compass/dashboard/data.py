@@ -5,15 +5,14 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from ..config import CONFIG_DIR, db_path, load_settings, load_watchlist, transactions_path
+from ..config import db_path, load_settings, load_watchlist
 from ..metrics import compute_all
-from ..portfolio import latest_prices, load_transactions, summarize
-from ..signals import add_flags, dca_reminder
+from ..signals import add_flags
 from ..storage import Storage
 
 PAGE_DETAIL = "detail.py"  # 相对 app.py，用于 st.switch_page
 
-KIND_LABELS ={"index": "指数 ETF", "sector": "行业 ETF", "stock": "个股"}
+KIND_LABELS = {"index": "指数 ETF（交易所交易基金）", "sector": "行业 ETF（交易所交易基金）", "stock": "个股"}
 
 # 参考配色（dataviz 默认色板）
 BLUE, ORANGE, AQUA, GRAY = "#2a78d6", "#eb6834", "#1baf7a", "#8a8984"
@@ -44,26 +43,6 @@ def metrics() -> pd.DataFrame:
     table["kind_label"] = table["kind"].map(KIND_LABELS)
     return table
 
-
-@st.cache_data(ttl=600)
-def transactions() -> tuple[pd.DataFrame, bool]:
-    """返回 (买入记录, 是否为示例文件)。"""
-    path = transactions_path()
-    return load_transactions(path), path.parent == CONFIG_DIR and path.name.endswith(".example.csv")
-
-
-@st.cache_data(ttl=600)
-def portfolio() -> tuple[pd.DataFrame, dict, date | None]:
-    tx, _ = transactions()
-    prices, as_of = latest_prices(_store(), tx["symbol"].unique())
-    table, total = summarize(tx, prices, as_of or date.today())
-    return table, total, as_of
-
-
-@st.cache_data(ttl=600)
-def reminder() -> dict:
-    tx, _ = transactions()
-    return dca_reminder(date.today(), settings().get("dca_plan", {}), tx)
 
 
 @st.cache_data(ttl=600)

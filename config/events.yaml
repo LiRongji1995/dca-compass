@@ -1,0 +1,152 @@
+# 重大事件：标在走势大图上，点开可看详情和事后涨跌。可以随意增删改，下次生成页面生效。
+# date：事件发生日（美国当地日期）；落在休市日时，图上对齐到之后第一个交易日
+# cat：分类（颜色和形状见下方 categories）
+# title：一句话标题；detail：简短说明（英文缩写后面跟中文）
+# 整理自公开历史资料（2026-11 初版），日期如有出入请直接改这里。
+
+categories:
+  fed:      美联储（货币政策）
+  crisis:   金融危机与市场冲击
+  tech:     科技突破
+  energy:   能源与环境
+  health:   公共卫生
+  politics: 政治与选举
+  fiscal:   财政与贸易政策
+  war:      战争与恐怖袭击
+
+events:
+  # ---------- 1987–1999 ----------
+  - {date: 1987-08-11, cat: fed, title: 格林斯潘出任美联储主席, detail: 接替沃尔克，任期到 2006 年，是任期最长的美联储主席之一。}
+  - {date: 1987-10-19, cat: crisis, title: 黑色星期一, detail: 道琼斯指数单日下跌 22.6%，至今仍是最大单日跌幅。程序化交易和组合保险被认为放大了抛售。}
+  - {date: 1988-11-08, cat: politics, title: 老布什当选美国总统, detail: 共和党连续第三次赢得总统大选。}
+  - {date: 1989-11-09, cat: politics, title: 柏林墙倒塌, detail: 冷战走向结束，全球化进程加速。}
+  - {date: 1990-08-02, cat: war, title: 伊拉克入侵科威特, detail: 油价在几个月内翻倍，美国随后进入衰退，股市下跌约 20%。}
+  - {date: 1991-01-17, cat: war, title: 海湾战争“沙漠风暴”开始, detail: 多国联军空袭伊拉克，不确定性消除后美股当天大涨。}
+  - {date: 1991-12-26, cat: politics, title: 苏联解体, detail: 冷战正式结束，美国进入长期的“和平红利”时期。}
+  - {date: 1992-11-03, cat: politics, title: 克林顿当选美国总统, detail: 民主党时隔 12 年重返白宫，之后美国财政由赤字转为盈余。}
+  - {date: 1994-02-04, cat: fed, title: 美联储意外开启加息, detail: 一年内联邦基金利率从 3% 加到 6%，引发 1994 年债券市场大跌。}
+  - {date: 1995-08-09, cat: tech, title: 网景（Netscape）上市, detail: 首日股价翻倍，被视为互联网泡沫的起点。}
+  - {date: 1996-11-05, cat: politics, title: 克林顿连任, detail: 美国经济处于长期扩张期。}
+  - {date: 1996-12-05, cat: fed, title: 格林斯潘“非理性繁荣”讲话, detail: 暗示股市估值过高，全球股市次日下跌，但美股牛市又持续了三年多。}
+  - {date: 1997-05-11, cat: tech, title: 深蓝击败国际象棋世界冠军, detail: IBM 的深蓝（Deep Blue）战胜卡斯帕罗夫，人工智能的标志性时刻。}
+  - {date: 1997-10-27, cat: crisis, title: 亚洲金融危机冲击美股, detail: 道琼斯单日下跌 7.2%，触发熔断机制。}
+  - {date: 1998-08-17, cat: crisis, title: 俄罗斯债务违约, detail: 卢布贬值、国债违约，引发全球避险。}
+  - {date: 1998-09-23, cat: crisis, title: 长期资本管理公司（LTCM）获救, detail: 纽约联储组织华尔街银行注资救助这家高杠杆对冲基金，防止连锁倒闭。}
+  - {date: 1998-09-29, cat: fed, title: 美联储降息应对 LTCM 危机, detail: 两个月内连降三次，美股随后创新高。}
+  - {date: 1999-01-01, cat: politics, title: 欧元诞生, detail: 11 个欧盟国家启用统一货币欧元（先用于金融交易，2002 年发行现钞）。}
+  - {date: 1999-06-30, cat: fed, title: 美联储开始加息, detail: 为给过热的经济降温，一年内加息六次到 6.5%，随后互联网泡沫破裂。}
+  - {date: 1999-11-12, cat: fiscal, title: 《金融服务现代化法》签署, detail: 废除格拉斯-斯蒂格尔法中银行与证券分业的限制，大型金融集团兴起。}
+  # ---------- 2000–2009 ----------
+  - {date: 2000-03-10, cat: crisis, title: 纳斯达克见顶，互联网泡沫破裂, detail: 纳斯达克指数此后两年半下跌约 78%，2015 年才重回此高点。}
+  - {date: 2000-06-26, cat: tech, title: 人类基因组草图公布, detail: 生物科技里程碑，相关股票一度受追捧。}
+  - {date: 2000-11-07, cat: politics, title: 小布什与戈尔大选争议, detail: 佛罗里达计票争议持续一个多月，12 月 12 日最高法院裁决后小布什胜出。}
+  - {date: 2001-01-03, cat: fed, title: 美联储紧急降息, detail: 两次议息会议之间突然降息 0.5 个百分点，开启降息周期，全年共降 11 次。}
+  - {date: 2001-09-11, cat: war, title: 911 恐怖袭击, detail: 纽约世贸中心和五角大楼遭袭，美股休市四天，复市后一周标普 500 下跌约 12%。}
+  - {date: 2001-09-17, cat: fed, title: 911 后美股复市、美联储降息, detail: 复市前美联储降息 0.5 个百分点并大量注入流动性。}
+  - {date: 2001-10-07, cat: war, title: 阿富汗战争开始, detail: 美国及盟军打击塔利班和基地组织。}
+  - {date: 2001-12-02, cat: crisis, title: 安然破产, detail: 财务造假曝光后申请破产，当时美国史上最大破产案，催生萨班斯法案。}
+  - {date: 2002-07-21, cat: crisis, title: 世通（WorldCom）破产, detail: 又一起巨额财务造假，打击投资者信心。}
+  - {date: 2002-10-09, cat: crisis, title: 互联网泡沫后的熊市见底, detail: 标普 500 较 2000 年高点下跌约 49%。}
+  - {date: 2003-03-12, cat: health, title: SARS（非典）全球警报, detail: 世界卫生组织发出全球警报，亚洲经济受冲击，对美股影响有限。}
+  - {date: 2003-03-20, cat: war, title: 伊拉克战争开始, detail: 开战前后美股反而走出底部，开始 2003–2007 年的牛市。}
+  - {date: 2003-06-25, cat: fed, title: 美联储降息到 1%, detail: 当时 45 年来最低利率，被认为助长了之后的房地产泡沫。}
+  - {date: 2004-06-30, cat: fed, title: 美联储开始逐步加息, detail: 此后 17 次会议每次加 0.25 个百分点，直到 2006 年的 5.25%。}
+  - {date: 2004-08-19, cat: tech, title: 谷歌上市, detail: 互联网第二波浪潮的代表，搜索广告模式成熟。}
+  - {date: 2004-11-02, cat: politics, title: 小布什连任, detail: 共和党继续掌控白宫。}
+  - {date: 2005-08-29, cat: energy, title: 卡特里娜飓风, detail: 重创新奥尔良和墨西哥湾炼油设施，汽油价格飙升。}
+  - {date: 2006-02-01, cat: fed, title: 伯南克出任美联储主席, detail: 接替格林斯潘，后来主导了 2008 年金融危机的应对。}
+  - {date: 2007-01-09, cat: tech, title: 苹果发布 iPhone, detail: 开启智能手机和移动互联网时代。}
+  - {date: 2007-02-27, cat: crisis, title: 中国股市暴跌引发全球抛售, detail: 上证指数单日跌近 9%，道琼斯下跌 416 点。}
+  - {date: 2007-08-09, cat: crisis, title: 法国巴黎银行冻结基金，次贷危机爆发, detail: 因无法为次级抵押贷款资产估值而冻结旗下基金，银行间市场开始失灵。}
+  - {date: 2007-09-18, cat: fed, title: 美联储开始降息应对次贷危机, detail: 降息 0.5 个百分点，一年多后利率降到接近零。}
+  - {date: 2007-10-09, cat: crisis, title: 金融危机前美股见顶, detail: 标普 500 收于 1565 点，此后一年半下跌约 57%。}
+  - {date: 2008-01-22, cat: fed, title: 美联储紧急降息 0.75 个百分点, detail: 全球股市暴跌后在议息会议前紧急大幅降息。}
+  - {date: 2008-03-16, cat: crisis, title: 贝尔斯登被摩根大通收购, detail: 在美联储支持下以极低价格被收购，避免倒闭。}
+  - {date: 2008-07-11, cat: energy, title: 国际油价创 147 美元历史高点, detail: 随后半年油价暴跌到 40 美元以下。}
+  - {date: 2008-09-07, cat: crisis, title: 房利美、房地美被政府接管, detail: 两大住房抵押贷款机构由政府托管。}
+  - {date: 2008-09-15, cat: crisis, title: 雷曼兄弟破产, detail: 美国史上最大破产案，金融危机全面爆发，AIG 次日获救。}
+  - {date: 2008-09-29, cat: fiscal, title: 众议院否决救市方案, detail: 道琼斯当天下跌 778 点（约 7%）。}
+  - {date: 2008-10-03, cat: fiscal, title: TARP（问题资产救助计划）签署, detail: 7000 亿美元救助银行体系，但股市仍继续下跌。}
+  - {date: 2008-11-04, cat: politics, title: 奥巴马当选美国总统, detail: 在金融危机中当选。}
+  - {date: 2008-11-25, cat: fed, title: QE（量化宽松）第一轮, detail: 美联储宣布购买抵押贷款支持证券，开启量化宽松时代。}
+  - {date: 2008-12-16, cat: fed, title: 美联储利率降到零, detail: 联邦基金利率降到 0–0.25%，维持到 2015 年底。}
+  - {date: 2009-02-17, cat: fiscal, title: 《美国复苏与再投资法》签署, detail: 约 7870 亿美元的经济刺激计划。}
+  - {date: 2009-03-09, cat: crisis, title: 金融危机熊市见底, detail: 标普 500 收于 676 点，此后开启长达十余年的牛市。}
+  - {date: 2009-06-11, cat: health, title: H1N1 甲型流感大流行, detail: 世界卫生组织宣布为全球大流行，对市场影响有限。}
+  # ---------- 2010–2019 ----------
+  - {date: 2010-04-03, cat: tech, title: iPad 上市, detail: 平板电脑品类兴起。}
+  - {date: 2010-04-20, cat: energy, title: 墨西哥湾“深水地平线”漏油事故, detail: 美国史上最严重的海上漏油事故，英国石油（BP）股价腰斩。}
+  - {date: 2010-05-02, cat: crisis, title: 希腊获首轮救助，欧债危机升级, detail: 欧盟和国际货币基金组织提供 1100 亿欧元救助。}
+  - {date: 2010-05-06, cat: crisis, title: 闪电崩盘, detail: 道琼斯几分钟内下跌近 1000 点后又迅速反弹，暴露高频交易的风险。}
+  - {date: 2010-11-03, cat: fed, title: QE（量化宽松）第二轮, detail: 美联储宣布购买 6000 亿美元长期国债。}
+  - {date: 2011-03-11, cat: energy, title: 日本大地震和福岛核事故, detail: 全球供应链受冲击，多国重新审视核电政策。}
+  - {date: 2011-05-02, cat: war, title: 本·拉登被击毙, detail: 美军特种部队在巴基斯坦击毙基地组织头目。}
+  - {date: 2011-08-05, cat: fiscal, title: 标普下调美国主权信用评级, detail: 债务上限僵局后首次失去 AAA 评级，下一个交易日标普 500 下跌 6.7%。}
+  - {date: 2012-07-26, cat: crisis, title: 德拉吉“不惜一切代价”, detail: 欧洲央行行长承诺保卫欧元，欧债危机由此缓和。}
+  - {date: 2012-09-13, cat: fed, title: QE（量化宽松）第三轮, detail: 美联储开始每月购债，规模不设上限。}
+  - {date: 2012-10-29, cat: energy, title: 桑迪飓风, detail: 纽约证券交易所因天气休市两天，1888 年以来首次。}
+  - {date: 2012-11-06, cat: politics, title: 奥巴马连任, detail: 随后是“财政悬崖”谈判。}
+  - {date: 2013-05-22, cat: fed, title: “缩减恐慌”（Taper Tantrum）, detail: 伯南克暗示将放慢购债，美债收益率和新兴市场剧烈波动。}
+  - {date: 2013-10-01, cat: fiscal, title: 美国政府停摆 16 天, detail: 预算和债务上限僵局导致联邦政府部分关门。}
+  - {date: 2014-02-03, cat: fed, title: 耶伦出任美联储主席, detail: 首位女性美联储主席。}
+  - {date: 2014-03-18, cat: war, title: 俄罗斯吞并克里米亚, detail: 西方对俄实施制裁。}
+  - {date: 2014-10-29, cat: fed, title: QE（量化宽松）结束, detail: 美联储停止新增购债。}
+  - {date: 2014-11-27, cat: energy, title: OPEC（石油输出国组织）拒绝减产，油价崩跌, detail: 油价从 100 美元以上跌到 2016 年初的 26 美元，能源股重挫。}
+  - {date: 2015-08-11, cat: crisis, title: 人民币意外贬值, detail: 中国央行调整汇率中间价机制，引发全球市场动荡。}
+  - {date: 2015-08-24, cat: crisis, title: 美股闪崩, detail: 道琼斯开盘下跌约 1000 点，大量股票和 ETF（交易所交易基金）触发暂停交易。}
+  - {date: 2015-12-12, cat: energy, title: 《巴黎协定》通过, detail: 195 个国家同意控制全球升温，清洁能源投资增加。}
+  - {date: 2015-12-16, cat: fed, title: 美联储近十年来首次加息, detail: 结束七年的零利率。}
+  - {date: 2016-02-11, cat: energy, title: 油价见底 26 美元, detail: 能源股和高收益债同步见底。}
+  - {date: 2016-03-15, cat: tech, title: AlphaGo 战胜李世石, detail: 谷歌 DeepMind 的围棋程序以 4:1 获胜，深度学习进入大众视野。}
+  - {date: 2016-06-23, cat: politics, title: 英国公投脱欧, detail: 结果出乎意料，次日全球股市大跌，英镑创 30 年新低。}
+  - {date: 2016-11-08, cat: politics, title: 特朗普首次当选美国总统, detail: 选举夜期货大跌后迅速反转，减税预期推动美股上涨。}
+  - {date: 2017-06-01, cat: energy, title: 美国宣布退出《巴黎协定》, detail: 特朗普政府宣布退出（2020 年正式生效，2021 年重新加入）。}
+  - {date: 2017-06-12, cat: tech, title: Transformer 论文发表, detail: 谷歌的《Attention Is All You Need》提出 Transformer（变换器）架构，是后来大语言模型的基础。}
+  - {date: 2017-12-22, cat: fiscal, title: 《减税与就业法》签署, detail: 企业所得税从 35% 降到 21%，企业盈利和回购大增。}
+  - {date: 2018-02-05, cat: fed, title: 鲍威尔出任美联储主席；波动率暴涨, detail: 就职当天道琼斯下跌 1175 点，做空波动率的产品崩盘。}
+  - {date: 2018-03-22, cat: fiscal, title: 中美贸易战开始, detail: 美国宣布对中国商品加征关税，此后双方多轮加码。}
+  - {date: 2018-08-02, cat: tech, title: 苹果市值突破 1 万亿美元, detail: 首家市值达 1 万亿美元的美国上市公司。}
+  - {date: 2018-12-19, cat: fed, title: 美联储年内第四次加息, detail: 叠加缩表，美股 12 月大跌，24 日见底；次年 1 月 4 日鲍威尔转向“耐心”。}
+  - {date: 2019-05-05, cat: fiscal, title: 贸易战升级, detail: 美国宣布将 2000 亿美元中国商品关税从 10% 提高到 25%。}
+  - {date: 2019-07-31, cat: fed, title: 美联储 2008 年后首次降息, detail: 以“预防性降息”应对贸易摩擦和增长放缓。}
+  # ---------- 2020–2025 ----------
+  - {date: 2020-01-23, cat: health, title: 武汉封城, detail: 新冠疫情开始受全球关注。}
+  - {date: 2020-02-19, cat: health, title: 新冠疫情前美股见顶, detail: 此后 23 个交易日标普 500 下跌约 34%，史上最快的熊市。}
+  - {date: 2020-03-03, cat: fed, title: 美联储紧急降息 0.5 个百分点, detail: 2008 年后首次在议息会议之间紧急降息。}
+  - {date: 2020-03-11, cat: health, title: 世卫组织宣布新冠为全球大流行, detail: 次日美股熔断。}
+  - {date: 2020-03-15, cat: fed, title: 美联储降息到零并重启 QE（量化宽松）, detail: 周日紧急行动；次日标普 500 仍下跌 12%。}
+  - {date: 2020-03-23, cat: fed, title: 美联储无上限购债，美股见底, detail: 宣布无限量 QE 和企业债购买计划，当天是这轮熊市最低点。}
+  - {date: 2020-03-27, cat: fiscal, title: CARES 法案（新冠援助法案）签署, detail: 约 2.2 万亿美元的经济救助，史上最大规模。}
+  - {date: 2020-04-20, cat: energy, title: 原油期货价格跌成负数, detail: WTI（西德州中质原油）5 月合约收于 −37 美元，储油空间耗尽。}
+  - {date: 2020-11-03, cat: politics, title: 拜登当选美国总统, detail: 计票持续数日，11 月 7 日被宣布胜选。}
+  - {date: 2020-11-09, cat: health, title: 辉瑞疫苗有效性超过 90%, detail: 价值股和小盘股大涨，开启“经济重启”行情。}
+  - {date: 2021-01-06, cat: politics, title: 国会山骚乱, detail: 对市场影响有限。}
+  - {date: 2021-01-27, cat: crisis, title: 游戏驿站（GameStop）逼空, detail: 散户集体逼空对冲基金，引发对交易机制的讨论。}
+  - {date: 2021-03-11, cat: fiscal, title: 《美国救援计划法》签署, detail: 1.9 万亿美元刺激，之后通胀明显上升。}
+  - {date: 2021-11-26, cat: health, title: 奥密克戎变异株出现, detail: 黑色星期五美股大跌约 2.3%。}
+  - {date: 2022-01-03, cat: crisis, title: 2022 年熊市前美股见顶, detail: 通胀和加息预期下，标普 500 此后下跌约 25%，纳斯达克约 35%。}
+  - {date: 2022-02-24, cat: war, title: 俄乌战争爆发, detail: 俄罗斯全面入侵乌克兰，能源和粮食价格飙升，欧洲能源危机。}
+  - {date: 2022-03-07, cat: energy, title: 布伦特原油冲到 139 美元, detail: 2008 年以来最高，欧洲天然气价格创纪录。}
+  - {date: 2022-03-16, cat: fed, title: 美联储开始加息, detail: 应对 40 年来最高的通胀，一年多加息 5.25 个百分点。}
+  - {date: 2022-06-15, cat: fed, title: 美联储加息 0.75 个百分点, detail: 1994 年以来最大单次加息。}
+  - {date: 2022-08-16, cat: fiscal, title: 《通胀削减法》签署, detail: 大规模补贴清洁能源和电动车。}
+  - {date: 2022-09-23, cat: crisis, title: 英国“迷你预算”引发国债危机, detail: 英镑和英国国债暴跌，英国央行被迫干预，首相特拉斯随后辞职。}
+  - {date: 2022-10-12, cat: crisis, title: 2022 年熊市见底, detail: 标普 500 收于 3577 点。}
+  - {date: 2022-11-11, cat: crisis, title: FTX（加密货币交易所）破产, detail: 加密货币市场崩盘。}
+  - {date: 2022-11-30, cat: tech, title: ChatGPT 发布, detail: OpenAI 发布 ChatGPT，开启生成式人工智能浪潮。}
+  - {date: 2023-03-10, cat: crisis, title: 硅谷银行倒闭, detail: 美国史上第二大银行倒闭，地区银行股暴跌，美联储推出紧急融资工具。}
+  - {date: 2023-03-19, cat: crisis, title: 瑞银收购瑞信, detail: 瑞士政府促成紧急收购。}
+  - {date: 2023-05-24, cat: tech, title: 英伟达（NVIDIA）业绩指引大超预期, detail: AI（人工智能）芯片需求爆发，次日股价大涨约 24%，AI 行情全面展开。}
+  - {date: 2023-06-03, cat: fiscal, title: 债务上限协议签署, detail: 避免美国国债违约。}
+  - {date: 2023-07-26, cat: fed, title: 美联储最后一次加息, detail: 利率升到 5.25–5.5%，22 年来最高。}
+  - {date: 2023-08-01, cat: fiscal, title: 惠誉下调美国信用评级, detail: 从 AAA 降到 AA+，美债收益率继续上行。}
+  - {date: 2023-10-07, cat: war, title: 哈马斯袭击以色列，巴以冲突爆发, detail: 中东局势紧张，油价短线上涨。}
+  - {date: 2024-01-10, cat: fiscal, title: 美国批准比特币现货 ETF（交易所交易基金）, detail: 美国证监会批准，加密资产进入主流投资渠道。}
+  - {date: 2024-06-18, cat: tech, title: 英伟达成为全球市值最高公司, detail: 市值超过微软，AI（人工智能）热潮的标志。}
+  - {date: 2024-08-05, cat: crisis, title: 日元套息交易平仓引发暴跌, detail: 日经指数单日跌 12%，美股恐慌指数 VIX（波动率指数）盘中升到 65。}
+  - {date: 2024-09-18, cat: fed, title: 美联储开始降息, detail: 首次降息 0.5 个百分点。}
+  - {date: 2024-11-05, cat: politics, title: 特朗普再次当选美国总统, detail: 小盘股和金融股大涨。}
+  - {date: 2025-01-27, cat: tech, title: DeepSeek 冲击 AI（人工智能）股, detail: 中国公司以低成本训练出高性能大模型，英伟达单日下跌约 17%。}
+  - {date: 2025-04-02, cat: fiscal, title: “解放日”全面加征关税, detail: 美国宣布对几乎所有贸易伙伴加征“对等关税”，随后两个交易日标普 500 下跌约 10%。}
+  - {date: 2025-04-09, cat: fiscal, title: 关税暂停 90 天, detail: 消息公布后标普 500 单日上涨约 9.5%，2008 年以来最大涨幅之一。}
+  - {date: 2025-09-17, cat: fed, title: 美联储重启降息, detail: 降息 0.25 个百分点，是 2024 年底以来的首次降息。}

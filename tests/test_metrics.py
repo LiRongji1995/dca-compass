@@ -83,3 +83,15 @@ def test_compute_all_skips_symbols_without_data():
     table = compute_all(store, [Symbol("SPY", "index"), Symbol("QQQ", "index")], {})
     assert list(table.index) == ["SPY"]
     assert table.loc["SPY", "price"] == 3
+
+
+def test_cagr_windows():
+    import pandas as pd
+    from dca_compass.metrics import cagr
+
+    idx = pd.date_range("2000-01-01", "2024-01-01", freq="D")
+    s = pd.Series(1.05 ** ((idx - idx[0]).days / 365.25), index=idx)
+    assert abs(cagr(s) - 0.05) < 1e-6
+    assert abs(cagr(s, 10) - 0.05) < 1e-4
+    assert abs(cagr(s, 20) - 0.05) < 1e-4
+    assert pd.isna(cagr(s, 30))  # 历史不够 30 年
