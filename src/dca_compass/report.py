@@ -338,6 +338,9 @@ def render(today: date | None = None) -> Path:
     path = transactions_path()
     ctx = collect(Storage(db_path()), load_watchlist(), load_settings(), load_transactions(path),
                   path.parent == CONFIG_DIR and path.name.endswith(".example.csv"), today or date.today())
+    from .schedule import problem
+    if (p := problem()):
+        ctx["issues"].insert(0, p)
     out = pages_dir() / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(build(ctx), encoding="utf-8")

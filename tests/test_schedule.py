@@ -1,0 +1,82 @@
+from datetime import date, datetime
+
+import pytest
+
+from dca_compass import schedule
+from dca_compass.schedule import NY, target_session
+
+
+def ny(*args) -> datetime:
+    return datetime(*args, tzinfo=NY)
+
+
+def test_target_session():
+    assert target_session(ny(2024, 6, 12, 16, 59)) == date(2024, 6, 11)  # 周三收盘前 -> 周二
+    assert target_session(ny(2024, 6, 12, 17, 0)) == date(2024, 6, 12)
+    assert target_session(ny(2024, 6, 15, 12, 0)) == date(2024, 6, 14)   # 周六 -> 周五
+    assert target_session(ny(2024, 6, 17, 9, 0)) == date(2024, 6, 14)    # 周一开盘前 -> 上周五
+
+
+def test_target_session_any_local_timezone():
+    from zoneinfo import ZoneInfo
+    london = datetime(2024, 6, 12, 22, 30, tzinfo=ZoneInfo("Europe/London"))   # 纽约 17:30
+    shanghai = datetime(2024, 6, 13, 5, 30, tzinfo=ZoneInfo("Asia/Shanghai"))  # 纽约 17:30
+    assert target_session(london) == target_session(shanghai) == date(2024, 6, 12)
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    monkeypatch.setattr(schedule, "root", lambda: tmp_path / "schedule")
+    return tmp_path
+
+
+STEPS = [("更新行情", ["u"]), ("生成页面", ["p"])]
+
+
+def test_run_success_then_skip_until_next_session(home):
+    calls = []
+    runner = lambda cmd, log, extra: calls.append((cmd, dict(extra))) or 0
+    assert schedule.run(ny(2024, 6, 12, 18, 0), runner=runner, step_list=STEPS) == 0
+    assert [c for c, _ in calls] == [["u"], ["p"]]
+    assert all(e == {"DCA_SCHEDULED": "1"} for _, e in calls)
+    assert schedule.load_status()["last_success_session"] == "2024-06-12"
+
+    calls.clear()
+    assert schedule.run(ny(2024, 6, 12, 19, 0), runner=runner, step_list=STEPS) == 0
+    assert calls == []  # 同一交易日已成功，不再跑
+    schedule.run(ny(2024, 6, 13, 18, 0), runner=runner, step_list=STEPS)
+    assert len(calls) == 2
+
+
+def test_failure_keeps_going_retries_and_notifies_once(home):
+    notes, calls = [], []
+
+    def runner(cmd, log, extra):
+        calls.append((cmd, dict(extra)))
+        return 1 if cmd == ["u"] else 0
+
+    notifier = lambda title, msg: notes.append(msg)
+    assert schedule.run(ny(2024, 6, 12, 18, 0), runner=runner, notifier=notifier, step_list=STEPS) == 1
+    assert [c for c, _ in calls] == [["u"], ["p"]]                     # 更新失败也生成页面
+    assert calls[1][1]["DCA_RUN_ERROR"].startswith("更新行情失败")     # 页面能知道这一次失败了
+    assert len(notes) == 1
+    assert schedule.run(ny(2024, 6, 12, 19, 0), runner=runner, notifier=notifier, step_list=STEPS) == 1
+    assert len(notes) == 1                                              # 同一交易日只通知一次
+    ok = lambda cmd, log, extra: 0
+    assert schedule.run(ny(2024, 6, 12, 20, 0), runner=ok, notifier=notifier, step_list=STEPS) == 0
+    assert schedule.load_status()["last_error"] is None
+
+
+def test_problem_during_scheduled_run_uses_this_run(home, monkeypatch):
+    monkeypatch.setenv("DCA_SCHEDULED", "1")
+    monkeypatch.delenv("DCA_RUN_ERROR", raising=False)
+    schedule.save_status({"last_error": "旧的失败"})
+    assert schedule.problem() is None
+    monkeypatch.setenv("DCA_RUN_ERROR", "更新行情失败（退出码 1）")
+    assert "更新行情失败" in schedule.problem()
+
+
+def test_plist_runs_module_hourly():
+    p = schedule.plist()
+    assert p["ProgramArguments"][1:] == ["-m", "dca_compass.schedule", "run"]
+    assert p["StartInterval"] == 3600 and p["RunAtLoad"]

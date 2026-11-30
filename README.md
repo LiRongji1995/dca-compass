@@ -42,7 +42,23 @@ uv run dca-update --symbols SPY QQQ   # 只更新部分代码
 uv run dca-update --full              # 全量重新拉取
 ```
 
-建议每个交易日收盘后运行一次 `dca-update`（可以用 cron 或 launchd 定时）。估值分位依赖每天积累的 PE 快照，跑得越久越有意义。
+估值分位依赖每天积累的 PE 快照，跑得越久越有意义，所以建议装上定时任务（见下文）。
+
+## 定时任务
+
+```bash
+uv run dca-schedule install     # 装一次即可（macOS launchd）
+uv run dca-schedule status      # 看上次运行情况
+uv run dca-schedule run --force # 立即跑一次
+uv run dca-schedule uninstall   # 卸载
+```
+
+- 每小时检查一次；美股收盘后（纽约时间工作日 17:00 起）当天还没成功跑过，就依次运行
+  `dca-update` → `dca-page` →（已设密码时）`dca-publish --deploy`
+- 按纽约时间判断，和本机时区、夏令时无关，换时区或出国不用重装
+- Mac 睡眠时错过的会在醒来后补跑；运行中防止睡眠，每步最多 30 分钟
+- 某一步失败（比如个别标的拉不到）：页面照样生成上传，顶部列出失败；下个小时自动重试，同一个交易日只弹一次通知
+- 日志在 `data/schedule/logs/`，状态在 `data/schedule/status.json`
 
 看板数据缓存 10 分钟；更新数据后点侧边栏的“重新加载数据”立即刷新。
 
@@ -125,6 +141,7 @@ src/dca_compass/
   report.py             dca-page：静态 HTML 页面
   publish.py            dca-publish：上传到 Cloudflare Pages
   site/_middleware.js   私有站点的密码门
+  schedule.py           dca-schedule：每日定时任务
 tests/                  pytest
 ```
 
