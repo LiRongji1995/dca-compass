@@ -38,7 +38,7 @@ uv run dca-publish --deploy   # 生成页面并上传到私有站点（见下文
 `dca-update` 的常用参数：
 
 ```bash
-uv run dca-update --symbols SPY QQQ   # 只更新部分代码
+uv run dca-update --symbols VTI QQQ   # 只更新部分代码
 uv run dca-update --full              # 全量重新拉取
 ```
 

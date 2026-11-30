@@ -2,11 +2,9 @@
 
 # 股指 ETF
 index_etfs:
-  SPY: 标普 500
-  QQQ: 纳斯达克 100
-  DIA: 道琼斯工业
-  IWM: 罗素 2000
   VTI: 美国全市场
+  QQQ: 纳斯达克 100
+  IWM: 罗素 2000
 
 # 行业 ETF：代码 -> 行业
 sector_etfs:
@@ -22,16 +20,7 @@ sector_etfs:
   XLB: Materials
   XLRE: Real Estate
 
-# 龙头个股：行业 -> 代码列表（行业名与上面一致）
-stocks:
-  Technology: [AAPL, MSFT, NVDA]
-  Financials: [JPM, BRK-B, V]
-  Health Care: [LLY, UNH, JNJ]
-  Energy: [XOM, CVX]
-  Consumer Discretionary: [AMZN, TSLA, HD]
-  Consumer Staples: [COST, PG, WMT]
-  Industrials: [GE, CAT]
-  Communication Services: [GOOGL, META]
-  Utilities: [NEE]
-  Materials: [LIN]
-  Real Estate: [PLD]
+# 龙头个股：行业 -> 代码列表（行业名与上面一致）。2026-11-30 精简时整块去掉，需要时按下面格式加回：
+# stocks:
+#   Technology: [AAPL, MSFT, NVDA]
+stocks: {}

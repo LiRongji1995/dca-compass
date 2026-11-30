@@ -35,11 +35,11 @@ view = view.sort_values(col, ascending=asc, na_position="last")
 
 COLUMNS = {
     "kind_label": "类型", "sector": "行业", "price": "现价",
-    "ret_1d": "日", "ret_1w": "周", "ret_1m": "月", "ret_1y": "年",
+    "ret_1d": "日", "ret_1m": "月", "ret_1y": "年",
     "ma200_dev": "偏离200日线", "dd_52w": "距52周高点", "max_dd": "最大回撤",
     "pe": "PE", "forward_pe": "远期PE", "pe_pct": "PE分位", "reasons": "提示",
 }
-PCT = ["ret_1d", "ret_1w", "ret_1m", "ret_1y", "ma200_dev", "dd_52w", "max_dd", "pe_pct"]
+PCT = ["ret_1d", "ret_1m", "ret_1y", "ma200_dev", "dd_52w", "max_dd", "pe_pct"]
 
 # 高亮：触发加码阈值的单元格用蓝色，低于200日线用浅黄色；“提示”列给出文字原因
 ADD = "background-color: rgba(42, 120, 214, 0.22)"
@@ -65,7 +65,7 @@ table = view[list(COLUMNS)].fillna({"sector": "—"})
 styler = (
     table.style
     .apply(highlight, axis=None)
-    .map(color_sign, subset=["ret_1d", "ret_1w", "ret_1m", "ret_1y"])
+    .map(color_sign, subset=["ret_1d", "ret_1m", "ret_1y"])
     .format("{:.1%}", subset=PCT, na_rep="—")
     .format("{:.1f}", subset=["pe", "forward_pe"], na_rep="—")
     .format("${:,.2f}", subset=["price"])
