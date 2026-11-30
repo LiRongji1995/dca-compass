@@ -55,6 +55,7 @@ uv run dca-schedule uninstall   # 卸载
 
 - 每小时检查一次；美股收盘后（纽约时间工作日 17:00 起）当天还没成功跑过，就依次运行
   `dca-update` → `dca-page` →（已设密码时）`dca-publish --deploy`
+- 每次醒来还检查站点密码，用满 3 天就自动更换并发邮件（见上文）
 - 按纽约时间判断，和本机时区、夏令时无关，换时区或出国不用重装
 - Mac 睡眠时错过的会在醒来后补跑；运行中防止睡眠，每步最多 30 分钟
 - 某一步失败（比如个别标的拉不到）：页面照样生成上传，顶部列出失败；下个小时自动重试，同一个交易日只弹一次通知
@@ -75,7 +76,12 @@ uv run dca-publish --show-password  # 在终端显示当前密码
 
 - 网址是 `https://<project>.pages.dev`，项目名在 `settings.yaml` 的 `publish.project`（默认 `dca-compass`）
 - 需要 Node（用 `npx wrangler@3`），并且 wrangler 已登录你的 Cloudflare 账户（`npx wrangler@3 login`）
-- 密码存在 `data/publish/password.txt`（权限 600，不进 Git）；换密码就再跑一次 `--new-password`，已登录的设备会失效
+- 密码存在 `data/publish/password.txt`（权限 600，不进 Git）
+- **每 3 天自动换密码并发邮件**：定时任务调用 `dca-publish --rotate`，新密码从你的 Gmail 发给你自己；
+  换完后旧密码和已登录的设备都失效。立即换一次：`uv run dca-publish --rotate --force`
+  - 收件地址在 `data/publish/mail.json`（`{"address": ..., "keychain_service": ...}`，不进 Git）
+  - Gmail 应用专用密码只在 macOS 钥匙串里，沿用龙脉的 `longmai-gmail` 条目（账户 = 地址）
+  - 换之前先试登录 Gmail，登录不上（比如在国内网络下）就不换，旧密码继续有效，下个小时再试
 - 输入一次密码后 30 天内不用再输
 - 页面跟随系统浅色/深色；最上方列出数据问题（缺行情、行情过期、PE 样本不足、用的是示例记录）
 
@@ -142,6 +148,7 @@ src/dca_compass/
   publish.py            dca-publish：上传到 Cloudflare Pages
   site/_middleware.js   私有站点的密码门
   schedule.py           dca-schedule：每日定时任务
+  mail.py               发新密码邮件（Gmail，发给自己）
 tests/                  pytest
 ```
 

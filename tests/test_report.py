@@ -117,3 +117,43 @@ def test_ensure_project_creates_only_when_missing():
 
     assert publish.ensure_project("dca-compass", runner=runner2, log=lambda _: None) == 0
     assert not any("create" in c for c in calls)
+
+
+def _rotate_env(tmp_path, monkeypatch, age_days):
+    import os, time
+    monkeypatch.setattr(publish, "root", lambda: tmp_path / "publish")
+    monkeypatch.setattr("dca_compass.report.pages_dir", lambda: tmp_path / "pages")
+    (tmp_path / "pages").mkdir()
+    (tmp_path / "pages" / "index.html").write_text("<html></html>")
+    path = publish.new_password(publish.password_file(), "old-password-123456")
+    t = time.time() - age_days * 86400
+    os.utime(path, (t, t))
+    calls, sent = [], []
+    runner = lambda cmd, **kw: calls.append(cmd) or SimpleNamespace(returncode=0, stdout="", stderr="")
+    return calls, sent, runner
+
+
+def test_rotate_waits_three_days(tmp_path, monkeypatch):
+    calls, sent, runner = _rotate_env(tmp_path, monkeypatch, 1)
+    assert publish.rotate("p", runner, send=lambda *a: sent.append(a), check=lambda: None, log=lambda _: None) == 0
+    assert calls == [] and sent == []
+
+
+def test_rotate_sets_deploys_and_mails(tmp_path, monkeypatch):
+    calls, sent, runner = _rotate_env(tmp_path, monkeypatch, 3)
+    assert publish.rotate("p", runner, send=lambda *a: sent.append(a), check=lambda: None, log=lambda _: None) == 0
+    new = publish.password_file().read_text().strip()
+    assert new != "old-password-123456"
+    assert ["secret", "put"] == calls[0][4:6] and "deploy" in calls[1]
+    assert len(sent) == 1 and new in sent[0][1]
+
+
+def test_rotate_keeps_old_password_when_gmail_fails(tmp_path, monkeypatch):
+    calls, sent, runner = _rotate_env(tmp_path, monkeypatch, 5)
+
+    def check():
+        raise OSError("blocked")
+
+    assert publish.rotate("p", runner, send=lambda *a: sent.append(a), check=check, log=lambda _: None) == 1
+    assert calls == [] and sent == []
+    assert publish.password_file().read_text().strip() == "old-password-123456"

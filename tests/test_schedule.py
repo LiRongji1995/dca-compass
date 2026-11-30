@@ -36,15 +36,15 @@ STEPS = [("更新行情", ["u"]), ("生成页面", ["p"])]
 def test_run_success_then_skip_until_next_session(home):
     calls = []
     runner = lambda cmd, log, extra: calls.append((cmd, dict(extra))) or 0
-    assert schedule.run(ny(2024, 6, 12, 18, 0), runner=runner, step_list=STEPS) == 0
+    assert schedule.run_daily(ny(2024, 6, 12, 18, 0), runner=runner, step_list=STEPS) == 0
     assert [c for c, _ in calls] == [["u"], ["p"]]
     assert all(e == {"DCA_SCHEDULED": "1"} for _, e in calls)
     assert schedule.load_status()["last_success_session"] == "2024-06-12"
 
     calls.clear()
-    assert schedule.run(ny(2024, 6, 12, 19, 0), runner=runner, step_list=STEPS) == 0
+    assert schedule.run_daily(ny(2024, 6, 12, 19, 0), runner=runner, step_list=STEPS) == 0
     assert calls == []  # 同一交易日已成功，不再跑
-    schedule.run(ny(2024, 6, 13, 18, 0), runner=runner, step_list=STEPS)
+    schedule.run_daily(ny(2024, 6, 13, 18, 0), runner=runner, step_list=STEPS)
     assert len(calls) == 2
 
 
@@ -56,14 +56,14 @@ def test_failure_keeps_going_retries_and_notifies_once(home):
         return 1 if cmd == ["u"] else 0
 
     notifier = lambda title, msg: notes.append(msg)
-    assert schedule.run(ny(2024, 6, 12, 18, 0), runner=runner, notifier=notifier, step_list=STEPS) == 1
+    assert schedule.run_daily(ny(2024, 6, 12, 18, 0), runner=runner, notifier=notifier, step_list=STEPS) == 1
     assert [c for c, _ in calls] == [["u"], ["p"]]                     # 更新失败也生成页面
     assert calls[1][1]["DCA_RUN_ERROR"].startswith("更新行情失败")     # 页面能知道这一次失败了
     assert len(notes) == 1
-    assert schedule.run(ny(2024, 6, 12, 19, 0), runner=runner, notifier=notifier, step_list=STEPS) == 1
+    assert schedule.run_daily(ny(2024, 6, 12, 19, 0), runner=runner, notifier=notifier, step_list=STEPS) == 1
     assert len(notes) == 1                                              # 同一交易日只通知一次
     ok = lambda cmd, log, extra: 0
-    assert schedule.run(ny(2024, 6, 12, 20, 0), runner=ok, notifier=notifier, step_list=STEPS) == 0
+    assert schedule.run_daily(ny(2024, 6, 12, 20, 0), runner=ok, notifier=notifier, step_list=STEPS) == 0
     assert schedule.load_status()["last_error"] is None
 
 
@@ -80,3 +80,23 @@ def test_plist_runs_module_hourly():
     p = schedule.plist()
     assert p["ProgramArguments"][1:] == ["-m", "dca_compass.schedule", "run"]
     assert p["StartInterval"] == 3600 and p["RunAtLoad"]
+
+
+def test_rotation_runs_only_when_due_and_notifies_once_a_day(home):
+    calls, notes = [], []
+    runner = lambda cmd, log, extra: calls.append(cmd) or 1
+    notifier = lambda title, msg: notes.append(msg)
+    assert schedule.run_rotation(ny(2024, 6, 12, 10, 0), runner, notifier, due=lambda: False) == 0
+    assert calls == []
+    assert schedule.run_rotation(ny(2024, 6, 12, 10, 0), runner, notifier, due=lambda: True) == 1
+    assert calls[0][-1] == "--rotate" and len(notes) == 1
+    schedule.run_rotation(ny(2024, 6, 12, 11, 0), runner, notifier, due=lambda: True)
+    assert len(notes) == 1
+    ok = lambda cmd, log, extra: 0
+    assert schedule.run_rotation(ny(2024, 6, 12, 12, 0), ok, notifier, due=lambda: True) == 0
+    assert schedule.load_status()["rotate_error"] is None
+
+
+def test_run_combines_daily_and_rotation(home):
+    ok = lambda cmd, log, extra: 0
+    assert schedule.run(ny(2024, 6, 12, 18, 0), runner=ok, step_list=STEPS, rotation_due=lambda: False) == 0

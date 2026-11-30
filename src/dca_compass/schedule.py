@@ -4,6 +4,8 @@ launchd 每小时叫醒一次 `dca-schedule run`（Mac 睡眠时错过的，醒�
 最近一个应已收盘的美股交易日（纽约时间工作日 17:00 之后）还没有成功跑过，才运行
     dca-update → dca-page →（已设密码时）dca-publish --deploy --no-render
 所以和本机时区、夏令时无关，换时区不用重装；某一步失败，下个小时自动重试，同一个交易日只通知一次。
+每次醒来还会检查站点密码：用满 3 天且邮件已设置，就运行 dca-publish --rotate（换密码、上传、发邮件）；
+失败下个小时重试，同一天只通知一次。
 
 日志在 data/schedule/logs/，最近一次状态在 data/schedule/status.json；失败时弹 macOS 通知，页面顶部也会列出来。
 """
@@ -119,8 +121,44 @@ def notify(title: str, message: str) -> None:
 
 
 def run(now: datetime | None = None, force: bool = False, runner=run_step, notifier=notify,
-        step_list=None) -> int:
+        step_list=None, rotation_due=None) -> int:
     now = now or datetime.now(tz=NY)
+    code = run_daily(now, force, runner, notifier, step_list)
+    return run_rotation(now, runner, notifier, rotation_due) or code
+
+
+def _rotation_due() -> bool:
+    from . import mail, publish
+    return publish.rotation_due() and mail.address() is not None
+
+
+def run_rotation(now: datetime, runner=run_step, notifier=notify, due=None) -> int:
+    """站点密码到期就换（dca-publish --rotate 自己会再判断一次是否到期）。"""
+    if not (due or _rotation_due)():
+        return 0
+    logs = root() / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    log_path = logs / f"{now.astimezone(NY):%Y-%m-%d}.log"
+    with open(log_path, "a", encoding="utf-8") as log:
+        log.write(f"\n===== {datetime.now():%Y-%m-%d %H:%M:%S}（本机时间）更换站点密码 =====\n")
+        log.flush()
+        code = runner([sys.executable, "-m", "dca_compass.publish", "--rotate"], log, {})
+        log.write(f"--- 更换密码 退出码 {code}\n")
+    status = load_status()
+    today = datetime.now().date().isoformat()
+    if code:
+        first_today = status.get("rotate_error_day") != today
+        status.update(rotate_error=f"更换站点密码失败（退出码 {code}）", rotate_error_day=today)
+        save_status(status)
+        if first_today:
+            notifier("DCA Compass 定时任务", f"更换站点密码失败，旧密码仍有效，下个小时重试。日志：data/schedule/logs/{log_path.name}")
+        return 1
+    status.update(last_rotate=datetime.now().isoformat(timespec="seconds"), rotate_error=None, rotate_error_day=None)
+    save_status(status)
+    return 0
+
+
+def run_daily(now: datetime, force: bool = False, runner=run_step, notifier=notify, step_list=None) -> int:
     target = target_session(now)
     status = load_status()
     if not force and not is_due(status, target):
@@ -222,6 +260,13 @@ def show_status(now: datetime | None = None) -> None:
     target = target_session(now)
     print(f"当前目标交易日：{target}（{'已完成' if not is_due(s, target) else '待运行'}）")
     print(f"上次运行：{s.get('last_run', '—')}  上次成功：{s.get('last_success', '—')}")
+    from . import mail, publish
+    age = publish.password_age_days()
+    if age is not None:
+        print(f"站点密码已用 {age:.1f} 天（满 {publish.ROTATE_DAYS} 天自动更换"
+              f"{'并发邮件' if mail.address() else '：未设置邮件，不会自动换'}）  上次自动更换：{s.get('last_rotate', '—')}")
+    if s.get("rotate_error"):
+        print(f"换密码失败：{s['rotate_error']}")
     if s.get("last_error"):
         print(f"上次失败：{s['last_error']}  日志：data/schedule/logs/{s.get('last_log', '')}")
 
