@@ -87,3 +87,45 @@ def test_run_reports_failures_and_saves_valuation():
 
     failed = run(["QQQ"], store, FakeProvider(days(5), fail_times=5), START, retries=3, sleep=lambda s: None)
     assert failed == ["QQQ"]
+
+
+def test_full_refresh_refuses_shorter_history():
+    from dca_compass.quality import DataQualityError
+    store = Storage(":memory:")
+    update_prices(store, FakeProvider(days(100)), "SPY", START)
+
+    truncated = FakeProvider(days(40, first=START + timedelta(days=60)))   # 只返回后半截
+    with pytest.raises(DataQualityError, match="已保留原数据"):
+        update_prices(store, truncated, "SPY", START, full=True)
+    assert len(store.load_prices("SPY")) == 100                           # 原数据没动
+
+    assert "全量 40 天" in update_prices(store, truncated, "SPY", START, full=True, force=True)
+
+
+def test_bad_prices_are_not_written():
+    from dca_compass.quality import DataQualityError
+
+    class ZeroPrices(FakeProvider):
+        def get_history(self, symbol, start=None):
+            df = super().get_history(symbol, start)
+            df.iloc[3, df.columns.get_loc("close")] = 0.0
+            return df
+
+    store = Storage(":memory:")
+    with pytest.raises(DataQualityError, match="小于等于 0"):
+        update_prices(store, ZeroPrices(days(10)), "SPY", START)
+    assert store.load_prices("SPY").empty
+
+
+def test_run_keeps_data_when_every_retry_is_truncated():
+    store = Storage(":memory:")
+    run(["SPY"], store, FakeProvider(days(50)), START, retries=1, sleep=lambda s: None)
+    failed = run(["SPY"], store, FakeProvider(days(5)), START, retries=2, full=True, sleep=lambda s: None)
+    assert failed == ["SPY"] and len(store.load_prices("SPY")) == 50
+
+
+def test_spike_is_only_a_warning():
+    from dca_compass.quality import spikes
+    df = make_df(days(5))
+    df.iloc[2, df.columns.get_loc("close")] = 300.0
+    assert spikes(df) and spikes(df)[0].startswith("2024-01-03")

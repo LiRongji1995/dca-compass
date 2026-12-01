@@ -36,6 +36,12 @@ class Storage:
         row = self.conn.execute("SELECT MAX(date) FROM prices WHERE symbol = ?", (symbol,)).fetchone()
         return date.fromisoformat(row[0]) if row[0] else None
 
+    def price_span(self, symbol: str) -> tuple[int, date | None, date | None]:
+        """(行数, 第一天, 最后一天)。"""
+        n, first, last = self.conn.execute(
+            "SELECT COUNT(*), MIN(date), MAX(date) FROM prices WHERE symbol = ?", (symbol,)).fetchone()
+        return n, date.fromisoformat(first) if first else None, date.fromisoformat(last) if last else None
+
     def upsert_prices(self, symbol: str, df: pd.DataFrame, replace_all: bool = False) -> int:
         rows = [
             (symbol, d.isoformat(), *(None if pd.isna(v) else float(v) for v in r))

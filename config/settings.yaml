@@ -3,6 +3,7 @@ data:
   db_path: data/dca.db
   start_date: "1900-01-01"   # 首次拉取的起始日期：尽量早，数据源从各标的上市第一天给起
   retries: 3                 # 单个标的失败重试次数
+  backup_dir: data/backups    # 数据库备份目录（相对项目根目录，也可以写绝对路径，比如 iCloud 云盘里的文件夹）
 
 valuation:
   history_years: 5           # 估值分位的回看年数

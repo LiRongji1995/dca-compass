@@ -2,7 +2,7 @@
 
 launchd 每小时叫醒一次 `dca-schedule run`（Mac 睡眠时错过的，醒来后补一次）。是否真的干活由程序自己判断：
 最近一个应已收盘的美股交易日（纽约时间工作日 17:00 之后）还没有成功跑过，才运行
-    dca-update → dca-page →（已设密码时）dca-publish --deploy --no-render
+    dca-backup create → dca-update → dca-page →（已设密码时）dca-publish --deploy --no-render
 所以和本机时区、夏令时无关，换时区不用重装；某一步失败，下个小时自动重试，同一个交易日只通知一次。
 每次醒来还会检查站点密码：用满 3 天且邮件已设置，就运行 dca-publish --rotate（换密码、上传、发邮件）；
 失败下个小时重试，同一天只通知一次。
@@ -82,7 +82,8 @@ def is_due(status: dict, target: date) -> bool:
 def steps() -> list[tuple[str, list[str]]]:
     from .publish import password_file
     py = [sys.executable, "-m"]
-    out = [("更新行情", py + ["dca_compass.update"]), ("生成页面", py + ["dca_compass.report"])]
+    out = [("备份数据", py + ["dca_compass.backup", "create"]),   # 先备份，更新出问题时可以恢复
+           ("更新行情", py + ["dca_compass.update"]), ("生成页面", py + ["dca_compass.report"])]
     if password_file().exists():
         out.append(("上传站点", py + ["dca_compass.publish", "--deploy", "--no-render"]))
     return out

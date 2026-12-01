@@ -53,7 +53,7 @@ uv run dca-schedule uninstall   # 卸载
 ```
 
 - 每小时检查一次；美股收盘后（纽约时间工作日 17:00 起）当天还没成功跑过，就依次运行
-  `dca-update` → `dca-page` →（已设密码时）`dca-publish --deploy`
+  `dca-backup create` → `dca-update` → `dca-page` →（已设密码时）`dca-publish --deploy`
 - 每次醒来还检查站点密码，用满 3 天就自动更换并发邮件（见上文）
 - 按纽约时间判断，和本机时区、夏令时无关，换时区或出国不用重装
 - Mac 睡眠时错过的会在醒来后补跑；运行中防止睡眠，每步最多 30 分钟
@@ -61,6 +61,24 @@ uv run dca-schedule uninstall   # 卸载
 - 日志在 `data/schedule/logs/`，状态在 `data/schedule/status.json`
 
 看板数据缓存 10 分钟；更新数据后点侧边栏的“重新加载数据”立即刷新。
+
+## 数据保护和备份
+
+- **写入前检查**：价格为 0 或负数、日期重复或乱序的数据直接拒绝；单日涨跌超过 40% 只提示“可疑跳变”
+- **不会被半截数据覆盖**：全量重拉（`--full`，或检测到分红/拆股）会替换整段历史；新数据比现有的短、
+  起点更晚或终点更早时拒绝替换，保留原数据并报失败。确认数据源确实变了，才用
+  `uv run dca-update --symbols VTI --full --force`
+- **每日备份**：定时任务每次更新行情之前先备份数据库（SQLite 在线备份，完整性检查和行数核对通过才算成功），
+  保留最近 14 份和更早的每月一份（12 个月）。PE（市盈率）每日记录数据源补不回来，备份是唯一保障
+
+```bash
+uv run dca-backup create                      # 手动备份一次
+uv run dca-backup list                        # 列出备份
+uv run dca-backup restore data/backups/dca-20261201-090000.db   # 恢复（当前数据库会先另存为 pre-restore-…）
+```
+
+备份默认在 `data/backups/`，和数据库在同一块硬盘上，硬盘坏了会一起丢。想放到别处（例如 iCloud 云盘），
+改 `settings.yaml` 里的 `data.backup_dir`。
 
 ## 私有站点（手机上看）
 
@@ -129,6 +147,8 @@ src/dca_compass/
   publish.py            dca-publish：上传到 Cloudflare Pages
   site/_middleware.js   私有站点的密码门
   schedule.py           dca-schedule：每日定时任务
+  quality.py            行情写入前的质量检查和覆盖保护
+  backup.py             dca-backup：数据库备份与恢复
   mail.py               发新密码邮件（Gmail，发给自己）
 tests/                  pytest
 ```
