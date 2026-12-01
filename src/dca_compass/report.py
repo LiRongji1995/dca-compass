@@ -95,12 +95,18 @@ def _spark_series(close: pd.Series, weekly: bool) -> list[tuple[str, float]]:
     return [(d.strftime("%Y-%m-%d"), round(float(v), 2)) for d, v in close.items()]
 
 
-def history(close: pd.Series) -> dict:
-    """全部日线（收盘价）和 MA200（200日均线），给点开后的大图用。日期存为 1970-01-01 起的天数，省空间。"""
-    ma = close.rolling(200).mean()
-    days = ((close.index - pd.Timestamp("1970-01-01")).days).tolist()
-    return {"t": days, "c": [round(float(v), 2) for v in close],
-            "m": [None if pd.isna(v) else round(float(v), 2) for v in ma]}
+def _rounded(s: pd.Series) -> list:
+    return [None if pd.isna(v) else round(float(v), 3) for v in s]
+
+
+def history(prices: pd.DataFrame) -> dict:
+    """全部日线，给点开后的大图用。日期存为 1970-01-01 起的天数，省空间。
+    c / m：收盘价及其 MA200（200日均线）；a / ma：复权价（含分红再投入）及其 MA200。"""
+    prices = prices[prices["close"].notna()]
+    close, adj = prices["close"], prices["adj_close"]
+    days = ((prices.index - pd.Timestamp("1970-01-01")).days).tolist()
+    return {"t": days, "c": _rounded(close), "m": _rounded(close.rolling(200).mean()),
+            "a": _rounded(adj), "ma": _rounded(adj.rolling(200, min_periods=200).mean())}
 
 
 def events_payload(raw: dict) -> dict:
@@ -129,9 +135,9 @@ def collect(store, watchlist, settings: dict, today: date, events: dict | None =
         metrics = add_flags(metrics, settings.get("signals", {}))
     sparks, histories = {}, {}
     for sym in metrics.index:
-        close = store.load_prices(sym)["close"].dropna()
-        sparks[sym] = _spark_series(close, weekly=metrics.loc[sym, "kind"] != "index")
-        histories[sym] = history(close)
+        prices = store.load_prices(sym)
+        sparks[sym] = _spark_series(prices["close"].dropna(), weekly=metrics.loc[sym, "kind"] != "index")
+        histories[sym] = history(prices)
     return {
         "today": today,
         "metrics": metrics,
@@ -317,7 +323,7 @@ def _indexes(ctx: dict) -> str:
             f'{chip("wave", "偏离 MA200（200日均线）", pct(r["ma200_dev"]), tone(r["ma200_dev"]))}'
             f'{chip("gauge", pe_lbl, pe_val)}'
             f'</div></article>')
-    return (f'<section><h2>{icon("trend")}大盘<small>指数 ETF（交易所交易基金）· 点开看全部历史</small></h2>'
+    return (f'<section><h2>{icon("trend")}大盘<small>指数 ETF（交易所交易基金）· 涨跌和年化均含分红 · 点开看全部历史</small></h2>'
             f'<div class="bigs">{"".join(cards)}</div></section>')
 
 
@@ -347,7 +353,7 @@ def _sectors(ctx: dict) -> str:
     seg = ('<div class="seg" role="tablist" aria-label="排序和涨跌周期">'
            '<button data-k="d">日</button><button data-k="m" class="on">月</button><button data-k="y">年</button>'
            '<button data-k="a">10年年化</button></div>')
-    legend = (f'<div class="legend">{icon("peak", "i xs")}距52周高点 · {icon("wave", "i xs")}偏离 MA200（200日均线）'
+    legend = (f'<div class="legend">涨跌含分红 · {icon("peak", "i xs")}距52周高点 · {icon("wave", "i xs")}偏离 MA200（200日均线）'
               f' · {icon("gauge", "i xs")}PE（市盈率）· 点开看全部历史</div>')
     return (f'<section><h2>{icon("grid")}行业<small>行业 ETF（交易所交易基金）</small>{seg}</h2>'
             f'<div class="tiles">{"".join(tiles)}</div>{legend}</section>')
@@ -363,6 +369,8 @@ def _sheet() -> str:
             f'<button class="x" id="sh-close" aria-label="关闭">{icon("close")}</button></div>'
             f'<div class="sh-stats" id="sh-stats"></div>'
             f'<div class="sh-bar"><div class="seg" id="sh-range">{ranges}</div>'
+            f'<div class="seg" id="sh-basis" title="含分红：分红再投入后的总回报（复权价）；只看价格：不含分红">'
+            f'<button data-b="tr" class="on">含分红</button><button data-b="px">只看价格</button></div>'
             f'<label class="tog"><input type="checkbox" id="sh-log">对数坐标</label>'
             f'<label class="tog"><input type="checkbox" id="sh-ma" checked><i class="sw ma"></i>MA200（200日均线）</label></div>'
             f'<div class="evleg" id="sh-leg" aria-label="事件分类（点击显示或隐藏）"></div>'
@@ -464,8 +472,10 @@ padding:18px 18px max(14px,env(safe-area-inset-bottom));display:flex;flex-direct
 .evleg button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12px;font-weight:500;color:var(--fg);
 background:var(--fill);border:0;border-radius:999px;padding:4px 10px 4px 8px;cursor:pointer}
 .evleg button.off{opacity:.38}.evleg canvas{width:12px;height:12px}
-.evcard{position:absolute;z-index:2;top:40px;width:min(340px,calc(100% - 16px));background:var(--card);border-radius:16px;
+.evcard{position:absolute;z-index:2;top:40px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;width:min(340px,calc(100% - 16px));background:var(--card);border-radius:16px;
 box-shadow:0 10px 40px rgba(0,0,0,.22);padding:14px 14px 12px;font-size:13px;border:1px solid var(--line)}
+.evcard.drag{cursor:grabbing;box-shadow:0 16px 50px rgba(0,0,0,.3)}
+.evcard .grip{width:36px;height:5px;border-radius:3px;background:var(--line);margin:-6px auto 8px}
 .evcard .ec-cat{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
 .evcard h3{font-size:16px;margin:6px 0 2px}.evcard .ec-date{color:var(--dim);font-size:12px}
 .evcard p{margin:8px 0 10px;line-height:1.5}
@@ -511,10 +521,13 @@ if(grid&&seg){const ar=d=>`<svg class="i xs" viewBox="0 0 24 24" fill="none" str
 
 /* 全部历史大图：缩放、拖动 */
 const sheet=$('sheet'),cv=$('sh-canvas'),ctx=cv.getContext('2d'),msg=$('sh-msg'),cache={};
-let H=null,x0=0,x1=1,logY=false,showMA=true,hover=null;
+let H=null,x0=0,x1=1,logY=false,showMA=true,hover=null,tr=true;
+const ser=()=>tr&&H.a?[H.a,H.ma]:[H.c,H.m],basis=()=>tr&&H.a?'含分红':'价格';
+$('sh-basis').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tr=b.dataset.b==='tr';
+  $('sh-basis').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));draw();});
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const day=t=>new Date(t*864e5),fmtD=t=>day(t).toISOString().slice(0,10);
-function open(sym,name){evSel=null;$('sh-ev').hidden=true;legend();sheet.hidden=false;document.body.classList.add('lock');$('sh-name').textContent=name;
+function open(sym,name){evSel=null;evPos=null;$('sh-ev').hidden=true;legend();sheet.hidden=false;document.body.classList.add('lock');$('sh-name').textContent=name;
   $('sh-sub').textContent=sym;$('sh-stats').innerHTML='';msg.textContent='载入中…';H=null;draw();
   history.pushState({sheet:sym},'');
   const got=cache[sym]?Promise.resolve(cache[sym]):fetch('h/'+encodeURIComponent(sym)+'.json').then(r=>{if(!r.ok)throw r.status;return r.json();});
@@ -555,21 +568,32 @@ function legend(){const L=$('sh-leg');L.innerHTML='';EVD.cats.forEach(c=>{const 
     localStorage.setItem('evHidden',JSON.stringify([...hiddenCats]));legend();draw();};L.append(b);});}
 dark.addEventListener('change',()=>{legend();if(!sheet.hidden)draw();});
 const firstIdx=t=>{let lo=0,hi=H.t.length-1;if(t>H.t[hi])return -1;while(lo<hi){const m=(lo+hi)>>1;H.t[m]<t?lo=m+1:hi=m;}return lo;};
-function evCard(e,i,X){const C=$('sh-ev'),c=H.c,base=i>0?c[i-1]:c[i],n=c.length;
+function evCard(e,i,X){const C=$('sh-ev'),c=ser()[0],base=i>0?c[i-1]:c[i],n=c.length;
   const imp=[['当天',i],['1周',i+4],['1月',i+20],['3月',i+62],['1年',i+251]].map(([l,j])=>{if(j>=n)return `<div><b>—</b><span>${l}</span></div>`;
     const v=c[j]/base-1;return `<div class="${v>=0?'up':'down'}"><b>${sgn(v)}</b><span>${l}</span></div>`;}).join('');
   const sw=`<svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="${ccol(e.c)}"/></svg>`;
-  C.innerHTML=`<button class="ec-x" aria-label="关闭">×</button><div class="ec-cat" style="color:${ccol(e.c)}">${sw}${CAT[e.c].n}</div>`+
+  C.innerHTML=`<div class="grip" aria-hidden="true"></div><button class="ec-x" aria-label="关闭">×</button><div class="ec-cat" style="color:${ccol(e.c)}">${sw}${CAT[e.c].n}</div>`+
     `<h3></h3><div class="ec-date">${e.d}${H.t[i]!==e.t?' · 休市，按 '+fmtD(H.t[i])+' 计':''}</div><p></p>`+
-    `<div class="ec-imp">${imp}</div><div class="ec-note">事后涨跌：相对事件前一个交易日收盘价，按交易日计（1月≈21天）</div>`;
+    `<div class="ec-imp">${imp}</div><div class="ec-note">事后涨跌（${basis()}）：相对事件前一个交易日收盘，按交易日计（1月≈21天）</div>`;
   C.querySelector('h3').textContent=e.ti;C.querySelector('p').textContent=e.de;
   C.querySelector('.ec-x').onclick=()=>{evSel=null;C.hidden=true;draw();};
-  const pw=cv.clientWidth,cw=Math.min(340,pw-16);C.style.left=Math.max(8,Math.min(pw-cw-8,X-cw/2))+'px';C.hidden=false;}
+  C.hidden=false;
+  if(evPos)place(evPos[0],evPos[1]);
+  else{const pw=cv.clientWidth,cw=C.offsetWidth;C.style.left=Math.max(8,Math.min(pw-cw-8,X-cw/2))+'px';C.style.top='40px';}}
+/* 详情卡片可以拖动（鼠标或手指），拖到哪里停在哪里，之后点开的事件也出现在这个位置 */
+let evPos=null;
+function place(l,t){const C=$('sh-ev'),P=C.parentElement,mx=P.clientWidth-C.offsetWidth,my=P.clientHeight-C.offsetHeight;
+  l=Math.max(0,Math.min(mx,l));t=Math.max(0,Math.min(Math.max(0,my),t));C.style.left=l+'px';C.style.top=t+'px';return [l,t];}
+(()=>{const C=$('sh-ev');let st=null;
+  C.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.stopPropagation();
+    st={x:e.clientX,y:e.clientY,l:C.offsetLeft,t:C.offsetTop};C.setPointerCapture(e.pointerId);C.classList.add('drag');});
+  C.addEventListener('pointermove',e=>{if(!st)return;evPos=place(st.l+e.clientX-st.x,st.t+e.clientY-st.y);});
+  const end=()=>{st=null;C.classList.remove('drag');};C.addEventListener('pointerup',end);C.addEventListener('pointercancel',end);})();
 function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;
   ctx.setTransform(d,0,0,d,0,0);return r;}
 function view(){const n=H.t.length;x0=Math.max(0,x0);x1=Math.min(n-1,x1);if(x1-x0<20){const c=(x0+x1)/2;x0=Math.max(0,c-10);x1=Math.min(n-1,x0+20);}}
 function draw(){const r=size(),w=r.width,h=r.height;ctx.clearRect(0,0,w,h);if(!H)return;view();
-  const a=Math.floor(x0),b=Math.ceil(x1),c=H.c,m=H.m;let lo=Infinity,hi=-Infinity;
+  const a=Math.floor(x0),b=Math.ceil(x1),[c,m]=ser();let lo=Infinity,hi=-Infinity;
   for(let i=a;i<=b;i++){lo=Math.min(lo,c[i]);hi=Math.max(hi,c[i]);if(showMA&&m[i]!=null){lo=Math.min(lo,m[i]);hi=Math.max(hi,m[i]);}}
   const f=logY?Math.log:v=>v,F=logY?Math.exp:v=>v,fl=f(lo),fh=f(hi),pad=(fh-fl)*.06||1,y0=fl-pad,y1=fh+pad;
   const X=i=>PAD.l+(i-x0)/(x1-x0)*(w-PAD.l-PAD.r),Y=v=>PAD.t+(1-(f(v)-y0)/(y1-y0))*(h-PAD.t-PAD.b);
@@ -597,8 +621,8 @@ function draw(){const r=size(),w=r.width,h=r.height;ctx.clearRect(0,0,w,h);if(!H
   const span=(H.t[b]-H.t[a])/365.25,chg=c[b]/c[a]-1,cg=span>0.5?Math.pow(c[b]/c[a],1/span)-1:null;
   let peak=c[a],mdd=0;for(let i=a;i<=b;i++){peak=Math.max(peak,c[i]);mdd=Math.min(mdd,c[i]/peak-1);}
   const chip=(l,v,t)=>`<div class="chip ${t||''}"><div><div class="cv">${v}</div><div class="cl">${l}</div></div></div>`;
-  $('sh-stats').innerHTML=chip(fmtD(H.t[a])+' → '+fmtD(H.t[b]),span.toFixed(1)+' 年')+chip('区间涨跌（收盘价）',sgn(chg),chg>=0?'up':'down')+
-    chip('区间年化',cg==null?'—':sgn(cg),cg==null?'':cg>=0?'up':'down')+chip('区间最大回撤',sgn(mdd));
+  $('sh-stats').innerHTML=chip(fmtD(H.t[a])+' → '+fmtD(H.t[b]),span.toFixed(1)+' 年')+chip('区间涨跌（'+basis()+'）',sgn(chg),chg>=0?'up':'down')+
+    chip('区间年化（'+basis()+'）',cg==null?'—':sgn(cg),cg==null?'':cg>=0?'up':'down')+chip('区间最大回撤',sgn(mdd));
   // 事件：顶部标记带（挤在一起时分到第二、三行）+ 淡淡的竖线
   marks=[];const rowsX=[-99,-99,-99];
   for(const e of EVD.ev){if(hiddenCats.has(e.c))continue;const i=firstIdx(e.t);if(i<0||i<a||i>b||e.t<H.t[0])continue;
@@ -606,11 +630,12 @@ function draw(){const r=size(),w=r.width,h=r.height;ctx.clearRect(0,0,w,h);if(!H
     ctx.save();ctx.globalAlpha=sel?.9:.22;ctx.strokeStyle=col;ctx.lineWidth=sel?1.5:1;ctx.setLineDash(sel?[]:[2,3]);
     ctx.beginPath();ctx.moveTo(xx,yy+5);ctx.lineTo(xx,h-PAD.b);ctx.stroke();ctx.restore();
     shape(ctx,CAT[e.c].s,xx,yy,sel?5.5:4.2,col);marks.push({e,i,x:xx,y:yy});}
-  if(evSel){const mk=marks.find(m=>m.e===evSel.e);if(mk)evCard(mk.e,mk.i,mk.x);else{$('sh-ev').hidden=true;}}
+  if(evSel){const key=evSel.e.t+'|'+evSel.e.ti+'|'+basis();
+    if(evSel.key!==key){const i=firstIdx(evSel.e.t),mk=marks.find(m=>m.e===evSel.e);evSel.key=key;if(i>=0)evCard(evSel.e,i,mk?mk.x:cv.clientWidth/2);}}
   // 十字线
   if(hover!=null&&hover>=a&&hover<=b){const xx=X(hover),yy=Y(c[hover]);ctx.strokeStyle=css('--dim');ctx.setLineDash([]);
     ctx.beginPath();ctx.moveTo(xx,PAD.t);ctx.lineTo(xx,h-PAD.b);ctx.stroke();ctx.fillStyle=col;ctx.beginPath();ctx.arc(xx,yy,4,0,7);ctx.fill();
-    const rr=cv.getBoundingClientRect();showTip(fmtD(H.t[hover])+'   '+money(c[hover])+(showMA&&m[hover]!=null?'   MA200 '+money(m[hover]):''),rr.left+xx,rr.top+yy);}
+    const rr=cv.getBoundingClientRect();showTip(fmtD(H.t[hover])+'   收盘 '+money(H.c[hover])+(tr&&H.a?'   复权 '+money(c[hover]):'')+(showMA&&m[hover]!=null?'   MA200 '+money(m[hover]):''),rr.left+xx,rr.top+yy);}
 }
 // 交互：滚轮/触控板缩放，拖动平移，双指缩放，双击回到全部
 const idxAt=px=>{const r=cv.getBoundingClientRect();return x0+(px-r.left-PAD.l)/(r.width-PAD.l-PAD.r)*(x1-x0);};

@@ -68,7 +68,7 @@ def test_write_history_files(tmp_path):
     ctx = collect(_store(tmp_path), WATCH, SETTINGS, TODAY)
     write(ctx, tmp_path / "pages")
     h = json.loads((tmp_path / "pages" / "h" / "VTI.json").read_text())
-    assert len(h["t"]) == len(h["c"]) == len(h["m"]) > 300
+    assert len(h["t"]) == len(h["c"]) == len(h["m"]) == len(h["a"]) == len(h["ma"]) > 300
     assert h["m"][0] is None and h["m"][-1] is not None    # MA200 前 199 天没有值
 
 
