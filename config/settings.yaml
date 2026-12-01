@@ -11,8 +11,9 @@ valuation:
 
 # 提示阈值（只做提示，不自动交易）
 signals:
-  drawdown_from_high: 0.15   # 距 52 周高点回撤 >= 15% 标记“可考虑加码”
-  valuation_percentile: 0.20 # PE 处于历史 20% 分位以下标记“可考虑加码”
+  drawdown_from_high: 0.15   # 距 52 周高点回撤 >= 15% 开始“回撤提醒”
+  drawdown_release: 0.10     # 回撤收窄到 10% 以内才结束提醒（缓冲，避免在 15% 附近反复出现又消失）
+  valuation_percentile: 0.20 # PE（市盈率）处于历史 20% 分位以下时提醒
   below_ma200: true          # 价格低于 200 日均线时高亮
 
 # 定投计划

@@ -42,13 +42,17 @@ def dca_reminder(today: date, plan: dict, tx: pd.DataFrame | None = None) -> dic
     }
 
 
-def add_flags(metrics: pd.DataFrame, rules: dict) -> pd.DataFrame:
-    """在指标表上加标记列：dd_flag / val_flag / below_ma200 / consider_add / reasons。"""
+def add_flags(metrics: pd.DataFrame, rules: dict, dd_active: pd.Series | None = None) -> pd.DataFrame:
+    """在指标表上加标记列：dd_flag / val_flag / below_ma200 / consider_add / reasons。
+    dd_active：带缓冲的回撤提醒状态（见 alerts.py）；不给时按当天回撤是否超过阈值判断。"""
     m = metrics.copy()
     dd_th = rules.get("drawdown_from_high")
     pct_th = rules.get("valuation_percentile")
 
-    m["dd_flag"] = (m["dd_52w"] <= -dd_th) if dd_th is not None else False
+    if dd_active is not None:
+        m["dd_flag"] = dd_active.reindex(m.index).fillna(False).astype(bool)
+    else:
+        m["dd_flag"] = (m["dd_52w"] <= -dd_th) if dd_th is not None else False
     m["val_flag"] = (m["pe_pct"] <= pct_th) if pct_th is not None else False
     m["below_ma200"] = (m["ma200_dev"] < 0) if rules.get("below_ma200") else False
     m["consider_add"] = m["dd_flag"] | m["val_flag"]
@@ -74,7 +78,9 @@ def main() -> None:
 
     settings = load_settings()
 
-    flagged = add_flags(compute_all(Storage(db_path()), load_watchlist(), settings), settings.get("signals", {}))
+    from .alerts import apply
+    store = Storage(db_path())
+    flagged, _ = apply(store, compute_all(store, load_watchlist(), settings), settings.get("signals", {}))
     flagged = flagged[flagged["consider_add"]].sort_values("dd_52w")
     print(f"回撤提醒（{len(flagged)}）:")
     for sym, row in flagged.iterrows():

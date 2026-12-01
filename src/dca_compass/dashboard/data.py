@@ -7,7 +7,6 @@ import streamlit as st
 
 from ..config import db_path, load_settings, load_watchlist
 from ..metrics import compute_all
-from ..signals import add_flags
 from ..storage import Storage
 
 PAGE_DETAIL = "detail.py"  # 相对 app.py，用于 st.switch_page
@@ -39,7 +38,8 @@ def metrics() -> pd.DataFrame:
     table = compute_all(_store(), load_watchlist(), settings())
     if table.empty:
         return table
-    table = add_flags(table, settings().get("signals", {}))
+    from ..alerts import apply
+    table, _ = apply(_store(), table, settings().get("signals", {}))  # 回撤提醒带缓冲，和页面一致
     table["kind_label"] = table["kind"].map(KIND_LABELS)
     return table
 

@@ -127,17 +127,24 @@ def events_payload(raw: dict) -> dict:
 
 def collect(store, watchlist, settings: dict, today: date, events: dict | None = None) -> dict:
     """把页面要用的东西算好，放进一个字典（build 只负责排版）。"""
+    from . import alerts
     from .metrics import compute_all
-    from .signals import add_flags
 
-    metrics = compute_all(store, watchlist, settings)
-    if not metrics.empty:
-        metrics = add_flags(metrics, settings.get("signals", {}))
+    rules = settings.get("signals", {})
+    metrics, eps = alerts.apply(store, compute_all(store, watchlist, settings), rules)
     sparks, histories = {}, {}
     for sym in metrics.index:
         prices = store.load_prices(sym)
         sparks[sym] = _spark_series(prices["close"].dropna(), weekly=metrics.loc[sym, "kind"] != "index")
-        histories[sym] = history(prices)
+        h = history(prices)
+        epoch = pd.Timestamp("1970-01-01")
+        # 回撤提醒期：[开始, 结束或 null, 最深回撤, 开始后 1 年涨跌（含分红）]
+        h["al"] = [[(e["start"] - epoch).days, None if e["end"] is None else (e["end"] - epoch).days,
+                    round(e["depth"], 4), None if e["fwd"]["1年"] is None else round(e["fwd"]["1年"], 4)]
+                   for e in eps.get(sym, [])]
+        h["tr"] = alerts.track_record(prices, eps.get(sym, []))
+        h["rule"] = [rules.get("drawdown_from_high"), rules.get("drawdown_release", alerts.DEFAULT_RELEASE)]
+        histories[sym] = h
     return {
         "today": today,
         "metrics": metrics,
@@ -228,8 +235,9 @@ def spark(points: list[tuple[str, float]], w: int, h: int, uid: str, direction: 
 
 
 def chip(name: str, label: str, value: str, cls: str = "") -> str:
-    return (f'<div class="chip {cls}">{icon(name, "i sm")}<div><div class="cv">{value}</div>'
-            f'<div class="cl">{label}</div></div></div>')
+    """上：图标 + 标签；下：数值。格子宽度随卡片变化，标签可以占满整格。"""
+    return (f'<div class="chip {cls}"><div class="cl">{icon(name, "i xs")}<span>{label}</span></div>'
+            f'<div class="cv">{value}</div></div>')
 
 
 def flag_badge(r) -> str:
@@ -282,16 +290,24 @@ def _alerts(ctx: dict) -> str:
     rules = ctx["rules"]
     th = []
     if rules.get("drawdown_from_high") is not None:
-        th.append(f"距52周高点回撤 ≥ {rules['drawdown_from_high']:.0%}")
+        th.append(f"距52周高点回撤 ≥ {rules['drawdown_from_high']:.0%} 开始、"
+                  f"收窄到 {rules.get('drawdown_release', 0.10):.0%} 以内结束")
     if rules.get("valuation_percentile") is not None:
         th.append(f"PE（市盈率）历史分位 ≤ {rules['valuation_percentile']:.0%}")
     pills = "".join(
         f'<a class="alert" href="#{esc(sym)}" data-sym="{esc(sym)}" data-name="{display_name(r)}" '
         f'title="{esc(r["reasons"])}">{icon("down", "i xs")}<b>{display_name(r)}</b>'
-        f'<span>{pct(r["dd_52w"], digits=0)}</span></a>'
+        f'<span>{pct(r["dd_52w"], digits=0)}</span>{_since(r, ctx["today"])}</a>'
         for sym, r in flagged.iterrows())
     return (f'<section><h2>{icon("bell")}回撤提醒<small>{" 或 ".join(th)}</small></h2>'
             f'<div class="alerts">{pills}</div></section>')
+
+
+def _since(r, today) -> str:
+    since = r.get("alert_since")
+    if since is None or _nan(since) or pd.isna(since):
+        return ""
+    return f'<em>{(today - pd.Timestamp(since).date()).days} 天</em>'
 
 
 def _indexes(ctx: dict) -> str:
@@ -372,7 +388,9 @@ def _sheet() -> str:
             f'<div class="seg" id="sh-basis" title="含分红：分红再投入后的总回报（复权价）；只看价格：不含分红">'
             f'<button data-b="tr" class="on">含分红</button><button data-b="px">只看价格</button></div>'
             f'<label class="tog"><input type="checkbox" id="sh-log">对数坐标</label>'
-            f'<label class="tog"><input type="checkbox" id="sh-ma" checked><i class="sw ma"></i>MA200（200日均线）</label></div>'
+            f'<label class="tog"><input type="checkbox" id="sh-ma" checked><i class="sw ma"></i>MA200（200日均线）</label>'
+            f'<label class="tog"><input type="checkbox" id="sh-al" checked><i class="sw al"></i>回撤提醒期</label></div>'
+            f'<div class="sh-track" id="sh-track"></div>'
             f'<div class="evleg" id="sh-leg" aria-label="事件分类（点击显示或隐藏）"></div>'
             f'<div class="plot"><canvas id="sh-canvas"></canvas><div class="sh-msg" id="sh-msg"></div>'
             f'<div class="evcard" id="sh-ev" hidden></div></div>'
@@ -422,21 +440,25 @@ font-variant-numeric:tabular-nums;margin:18px 0 6px}.price.sm{font-size:19px;mar
 .pill{display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;border-radius:999px;padding:2px 9px 2px 6px;
 font-variant-numeric:tabular-nums;color:var(--dim);background:var(--fill)}
 .pill.up{color:var(--up);background:var(--up-bg)}.pill.down{color:var(--down);background:var(--down-bg)}
-.bigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.bigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px}
+@media (max-width:420px){main{padding-left:14px;padding-right:14px}.big{padding:18px 16px 14px}.price{font-size:30px}
+.tiles{grid-template-columns:repeat(2,1fr);gap:10px}.tile{padding:12px 12px 10px}h1{font-size:34px}}
 .big{padding:22px 22px 18px}
 .spark{display:block;width:100%;height:auto;overflow:visible;color:var(--dim);margin:14px 0 4px;touch-action:pan-y}
 .spark.up{color:var(--up)}.spark.down{color:var(--down)}
 .spark .line{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .spark .end{fill:currentColor}.spark .hair{stroke:var(--dim);stroke-width:1;opacity:0;vector-effect:non-scaling-stroke}
 .spark .dot{fill:currentColor;stroke:var(--card);stroke-width:2;opacity:0}.spark.on .hair,.spark.on .dot{opacity:1}
-.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.chip{display:flex;gap:8px;align-items:flex-start;background:var(--fill);border-radius:14px;padding:9px 10px;color:var(--dim);min-width:0}
-.cv{font-weight:600;font-size:15px;color:var(--fg);font-variant-numeric:tabular-nums}.cl{font-size:11px;line-height:1.3}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(118px,100%),1fr));gap:8px;margin-top:10px}
+.chip{display:flex;flex-direction:column;justify-content:space-between;gap:4px;background:var(--fill);border-radius:14px;
+padding:9px 11px;color:var(--dim);min-width:0}
+.cv{font-weight:600;font-size:clamp(15px,1.6vw,17px);color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cl{display:flex;align-items:flex-start;gap:4px;font-size:11px;line-height:1.35;overflow-wrap:anywhere}.cl .i{margin-top:1px}
 .chip.up .cv{color:var(--up)}.chip.down .cv{color:var(--down)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
 .tile{padding:14px 14px 12px}.tile .name{margin-top:10px;font-size:16px}
-.tile .sym{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px}
+.tile .sym{line-height:1.35}
+.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 6px;margin-top:8px}
 .tile .spark{margin:8px 0 6px}
 .mini{display:flex;justify-content:space-between;color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
 .mini span{display:inline-flex;align-items:center;gap:3px}
@@ -469,6 +491,12 @@ padding:18px 18px max(14px,env(safe-area-inset-bottom));display:flex;flex-direct
 .sh-msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:14px;pointer-events:none}
 .hint{color:var(--dim);font-size:12px;text-align:center}
 .evleg{display:flex;flex-wrap:wrap;gap:6px}
+.sw.al{height:10px;width:12px;background:var(--warn-bg);border:1px solid var(--warn)}
+.sh-track{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:var(--dim)}
+.sh-track b{color:var(--fg);font-variant-numeric:tabular-nums}.sh-track .up{color:var(--up)}.sh-track .down{color:var(--down)}
+.sh-track .i{color:var(--warn)}
+.alert em{font-style:normal;font-size:12px;color:var(--dim)}
+.ec-imp i{display:block;font-style:normal;font-size:10px;color:var(--dim);margin-top:1px}
 .evleg button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12px;font-weight:500;color:var(--fg);
 background:var(--fill);border:0;border-radius:999px;padding:4px 10px 4px 8px;cursor:pointer}
 .evleg button.off{opacity:.38}.evleg canvas{width:12px;height:12px}
@@ -521,7 +549,8 @@ if(grid&&seg){const ar=d=>`<svg class="i xs" viewBox="0 0 24 24" fill="none" str
 
 /* 全部历史大图：缩放、拖动 */
 const sheet=$('sheet'),cv=$('sh-canvas'),ctx=cv.getContext('2d'),msg=$('sh-msg'),cache={};
-let H=null,x0=0,x1=1,logY=false,showMA=true,hover=null,tr=true;
+let H=null,x0=0,x1=1,logY=false,showMA=true,hover=null,tr=true,showAl=true;
+$('sh-al').onchange=e=>{showAl=e.target.checked;draw();};
 const ser=()=>tr&&H.a?[H.a,H.ma]:[H.c,H.m],basis=()=>tr&&H.a?'含分红':'价格';
 $('sh-basis').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tr=b.dataset.b==='tr';
   $('sh-basis').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));draw();});
@@ -532,7 +561,7 @@ function open(sym,name){evSel=null;evPos=null;$('sh-ev').hidden=true;legend();sh
   history.pushState({sheet:sym},'');
   const got=cache[sym]?Promise.resolve(cache[sym]):fetch('h/'+encodeURIComponent(sym)+'.json').then(r=>{if(!r.ok)throw r.status;return r.json();});
   got.then(h=>{cache[sym]=h;H=h;msg.textContent='';$('sh-sub').textContent=sym+' · '+fmtD(h.t[0])+' 起，共 '+
-      ((h.t[h.t.length-1]-h.t[0])/365.25).toFixed(1)+' 年';setRange(0);})
+      ((h.t[h.t.length-1]-h.t[0])/365.25).toFixed(1)+' 年';track();setRange(0);})
     .catch(()=>{msg.textContent=location.protocol==='file:'?'本机直接打开时读不到历史数据：请用 dca-page --open 打开':'历史数据载入失败';});}
 function close(fromPop){if(sheet.hidden)return;sheet.hidden=true;document.body.classList.remove('lock');hideTip();
   if(!fromPop&&history.state&&history.state.sheet)history.back();}
@@ -542,6 +571,13 @@ $('sh-close').onclick=()=>close();sheet.addEventListener('click',e=>{if(e.target
 addEventListener('keydown',e=>{if(e.key==='Escape')close();});addEventListener('popstate',()=>close(true));
 $('sh-log').onchange=e=>{logY=e.target.checked;draw();};$('sh-ma').onchange=e=>{showMA=e.target.checked;draw();};
 $('sh-range').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setRange(+b.dataset.y);});
+function track(){const T=H.tr,R=H.rule,el=$('sh-track');if(!T||!R||R[0]==null){el.innerHTML='';return;}
+  const p=v=>v==null?'—':`<b class="${v>=0?'up':'down'}">${sgn(v)}</b>`,w=v=>v==null?'—':`<b>${Math.round(v*100)}%</b>`;
+  el.innerHTML=`<span>${bell}回撤提醒历史 <b>${T.count}</b> 次（回撤 ≥ ${Math.round(R[0]*100)}% 开始，收窄到 ${Math.round(R[1]*100)}% 以内结束）</span>`+
+    (T.done?`<span>提醒开始后 1 年：中位 ${p(T.median)}，上涨占 ${w(T.win)}</span>`:'<span>还没有满 1 年的提醒</span>')+
+    `<span>对比任意一天开始持有 1 年：中位 ${p(T.base_median)}，上涨占 ${w(T.base_win)}</span>`+
+    (T.done&&T.done<10?'<span>（样本少，只作参考）</span>':'')+'<span>均含分红</span>';}
+const bell='<svg class="i xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
 function setRange(y){if(!H)return;const n=H.t.length,last=H.t[n-1];x1=n-1;
   x0=y?Math.max(0,H.t.findIndex(t=>t>=last-y*365.25)):0;
   document.querySelectorAll('#sh-range button').forEach(b=>b.classList.toggle('on',+b.dataset.y===y));
@@ -568,13 +604,18 @@ function legend(){const L=$('sh-leg');L.innerHTML='';EVD.cats.forEach(c=>{const 
     localStorage.setItem('evHidden',JSON.stringify([...hiddenCats]));legend();draw();};L.append(b);});}
 dark.addEventListener('change',()=>{legend();if(!sheet.hidden)draw();});
 const firstIdx=t=>{let lo=0,hi=H.t.length-1;if(t>H.t[hi])return -1;while(lo<hi){const m=(lo+hi)>>1;H.t[m]<t?lo=m+1:hi=m;}return lo;};
+const ranks={};
+function rank(c,k,v){const key=(c===H.a?'a':'c')+k+'|'+H.t[0]+'|'+c.length;let arr=ranks[key];
+  if(!arr){arr=[];for(let j=1;j+k<c.length;j++){if(c[j-1]&&c[j+k])arr.push(c[j+k]/c[j-1]-1);}arr.sort((p,q)=>p-q);ranks[key]=arr;}
+  if(arr.length<50)return null;let lo=0,hi=arr.length;while(lo<hi){const m=(lo+hi)>>1;arr[m]<v?lo=m+1:hi=m;}return lo/arr.length;}
 function evCard(e,i,X){const C=$('sh-ev'),c=ser()[0],base=i>0?c[i-1]:c[i],n=c.length;
-  const imp=[['当天',i],['1周',i+4],['1月',i+20],['3月',i+62],['1年',i+251]].map(([l,j])=>{if(j>=n)return `<div><b>—</b><span>${l}</span></div>`;
-    const v=c[j]/base-1;return `<div class="${v>=0?'up':'down'}"><b>${sgn(v)}</b><span>${l}</span></div>`;}).join('');
+  const imp=[['当天',0],['1周',4],['1月',20],['3月',62],['1年',251]].map(([l,k])=>{const j=i+k;if(j>=n)return `<div><b>—</b><span>${l}</span></div>`;
+    const v=c[j]/base-1,q=rank(c,k,v);return `<div class="${v>=0?'up':'down'}"><b>${sgn(v)}</b><span>${l}</span>`+
+      (q==null?'':`<i title="同样长度的所有历史区间里，有 ${Math.round(q*100)}% 比这次差">分位 ${Math.round(q*100)}%</i>`)+`</div>`;}).join('');
   const sw=`<svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="${ccol(e.c)}"/></svg>`;
   C.innerHTML=`<div class="grip" aria-hidden="true"></div><button class="ec-x" aria-label="关闭">×</button><div class="ec-cat" style="color:${ccol(e.c)}">${sw}${CAT[e.c].n}</div>`+
     `<h3></h3><div class="ec-date">${e.d}${H.t[i]!==e.t?' · 休市，按 '+fmtD(H.t[i])+' 计':''}</div><p></p>`+
-    `<div class="ec-imp">${imp}</div><div class="ec-note">事后涨跌（${basis()}）：相对事件前一个交易日收盘，按交易日计（1月≈21天）</div>`;
+    `<div class="ec-imp">${imp}</div><div class="ec-note">事后涨跌（${basis()}）：相对事件前一个交易日收盘，按交易日计（1月≈21天）。分位：这只标的所有同样长度的历史区间里，有百分之几比这次差；接近 0% 或 100% 才算异常，50% 左右就是平常的波动</div>`;
   C.querySelector('h3').textContent=e.ti;C.querySelector('p').textContent=e.de;
   C.querySelector('.ec-x').onclick=()=>{evSel=null;C.hidden=true;draw();};
   C.hidden=false;
@@ -615,12 +656,16 @@ function draw(){const r=size(),w=r.width,h=r.height;ctx.clearRect(0,0,w,h);if(!H
       if(mn===null){started=false;continue;}const seq=imn<imx?[[imn,mn],[imx,mx]]:[[imx,mx],[imn,mn]];
       for(const[j,v]of seq){if(!started){ctx.moveTo(X(j),Y(v));started=true;}else ctx.lineTo(X(j),Y(v));}}
     ctx.stroke();ctx.restore();};
+  // 回撤提醒期：淡橙色底
+  if(showAl&&H.al){ctx.save();ctx.fillStyle=css('--warn-bg');ctx.beginPath();ctx.rect(PAD.l,0,w-PAD.l-PAD.r,h);ctx.clip();
+    for(const[s0,e0]of H.al){const i0=firstIdx(s0),i1=e0==null?H.t.length-1:firstIdx(e0);if(i0<0||i1<a||i0>b)continue;
+      ctx.fillRect(X(i0),PAD.t,Math.max(1,X(i1)-X(i0)),h-PAD.t-PAD.b);}ctx.restore();}
   const up=c[b]>=c[a],col=css(up?'--up':'--down');
   if(showMA)line(m,css('--ma'),1.5,[5,4]);line(c,col,2);
   // 区间统计
   const span=(H.t[b]-H.t[a])/365.25,chg=c[b]/c[a]-1,cg=span>0.5?Math.pow(c[b]/c[a],1/span)-1:null;
   let peak=c[a],mdd=0;for(let i=a;i<=b;i++){peak=Math.max(peak,c[i]);mdd=Math.min(mdd,c[i]/peak-1);}
-  const chip=(l,v,t)=>`<div class="chip ${t||''}"><div><div class="cv">${v}</div><div class="cl">${l}</div></div></div>`;
+  const chip=(l,v,t)=>`<div class="chip ${t||''}"><div class="cl"><span>${l}</span></div><div class="cv">${v}</div></div>`;
   $('sh-stats').innerHTML=chip(fmtD(H.t[a])+' → '+fmtD(H.t[b]),span.toFixed(1)+' 年')+chip('区间涨跌（'+basis()+'）',sgn(chg),chg>=0?'up':'down')+
     chip('区间年化（'+basis()+'）',cg==null?'—':sgn(cg),cg==null?'':cg>=0?'up':'down')+chip('区间最大回撤',sgn(mdd));
   // 事件：顶部标记带（挤在一起时分到第二、三行）+ 淡淡的竖线
@@ -696,7 +741,10 @@ def render(today: date | None = None) -> Path:
     from .schedule import problem
     from .storage import Storage
 
-    ctx = collect(Storage(db_path()), load_watchlist(), load_settings(), today or date.today(), load_events())
+    from .alerts import log
+    store, settings = Storage(db_path()), load_settings()
+    ctx = collect(store, load_watchlist(), settings, today or date.today(), load_events())
+    log(store, ctx["metrics"], settings.get("signals", {}))  # 每天记一笔提醒状态，以后可以回头检验
     if (p := problem()):
         ctx["issues"].insert(0, p)
     out = write(ctx, pages_dir())
