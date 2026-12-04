@@ -27,6 +27,9 @@ def test_target_session_any_local_timezone():
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setattr(schedule, "root", lambda: tmp_path / "schedule")
+    from dca_compass import cloudsync
+    monkeypatch.setattr(cloudsync, "enabled", lambda path=None: False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     return tmp_path
 
 
@@ -94,9 +97,31 @@ def test_rotation_runs_only_when_due_and_notifies_once_a_day(home):
     assert len(notes) == 1
     ok = lambda cmd, log, extra: 0
     assert schedule.run_rotation(ny(2024, 6, 12, 12, 0), ok, notifier, due=lambda: True) == 0
-    assert schedule.load_status()["rotate_error"] is None
+    assert schedule.load_rotate_status()["rotate_error"] is None
 
 
 def test_run_combines_daily_and_rotation(home):
     ok = lambda cmd, log, extra: 0
     assert schedule.run(ny(2024, 6, 12, 18, 0), runner=ok, step_list=STEPS, rotation_due=lambda: False) == 0
+
+
+def test_mac_in_cloud_mode_only_pulls_and_rotates(home, monkeypatch):
+    from dca_compass import cloudsync
+    monkeypatch.setattr(cloudsync, "enabled", lambda path=None: True)
+    pulls = []
+    monkeypatch.setattr(cloudsync, "pull", lambda log=None: pulls.append(1) or 0)
+    calls = []
+    runner = lambda cmd, log, extra: calls.append(cmd) or 0
+    assert schedule.run(ny(2024, 6, 12, 18, 0), runner=runner, notifier=lambda *a: None,
+                        step_list=STEPS, rotation_due=lambda: True) == 0
+    assert pulls == [1] and calls == [[__import__("sys").executable, "-m", "dca_compass.publish", "--rotate"]]
+    assert not schedule.status_file().exists() and schedule.rotate_status_file().exists()
+
+
+def test_runner_runs_daily_but_never_rotates(home, monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    calls = []
+    runner = lambda cmd, log, extra: calls.append(cmd) or 0
+    assert schedule.run(ny(2024, 6, 12, 18, 0), runner=runner, notifier=lambda *a: None,
+                        step_list=STEPS, rotation_due=lambda: True) == 0
+    assert calls == [["u"], ["p"]]

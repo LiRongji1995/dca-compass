@@ -22,6 +22,7 @@ dca-page = "dca_compass.report:main"
 dca-publish = "dca_compass.publish:main"
 dca-schedule = "dca_compass.schedule:main"
 dca-backup = "dca_compass.backup:main"
+dca-sync = "dca_compass.cloudsync:main"
 
 [dependency-groups]
 dev = ["pytest>=8.0"]

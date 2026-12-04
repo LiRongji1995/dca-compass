@@ -76,6 +76,19 @@ uv run dca-schedule uninstall   # 卸载
 
 看板数据缓存 10 分钟；更新数据后点侧边栏的“重新加载数据”立即刷新。
 
+### 云端运行（2026-12-04 起，你的决定）
+
+搬家期间 Mac 关机也照常更新：每日任务改在 GitHub 的云端机器上跑（`.github/workflows/cloud-daily.yml`），
+由 Cloudflare 上的小程序 `cloud-trigger`（和龙脉共用，代码在龙脉仓库 `cloud/trigger`）在纽约时间 17:30、20:30、08:30 触发；
+已经成功的交易日不会重跑。全部免费：本仓库是公开的，云端机器不收费。
+
+- **数据**放在私有仓库 `dca-data`：数据库按表导出成 CSV（每天只多几行），云端每次先下载、重建数据库，跑完再导出上传。
+  仓库历史就是备份。数据库文件本身、本机备份、站点密码和邮箱地址不上传。
+- **Mac 上**每小时的任务只做两件事：拉取最新数据、重建本机数据库（看板用）；站点密码到期就换并发邮件
+  （Gmail 应用专用密码只在钥匙串里）。Mac 关着时密码暂时不换，站点照常能用。
+- 手动：`uv run dca-sync pull` 拉取，`uv run dca-sync status` 看差多少。首次设置：`uv run dca-sync init git@github.com:LiRongji1995/dca-data.git`。
+- 云端出错：本仓库 Actions 页面每次运行有一行结果，详细日志在数据仓库的 `schedule/logs/`。
+
 ## 数据保护和备份
 
 - **写入前检查**：价格为 0 或负数、日期重复或乱序的数据直接拒绝；单日涨跌超过 40% 只提示“可疑跳变”
@@ -96,8 +109,8 @@ uv run dca-backup restore data/backups/dca-20261201-090000.db   # 恢复（当�
 
 ## 私有站点（手机上看）
 
-做法和龙脉一样：**计算全在本机**，只把生成好的静态页面上传到 Cloudflare Pages，前面有一道密码门。
-行情数据库和配置都不离开本机（上传的只有页面和画图用的每日收盘价）；页面里的本机路径会被替换掉。
+做法和龙脉一样：只把生成好的静态页面上传到 Cloudflare Pages，前面有一道密码门；页面里的本机路径会被替换掉。
+（2026-12-04 起计算改在云端，行情数据在私有仓库 `dca-data`，见上文“云端运行”。）
 
 ```bash
 uv run dca-publish --new-password   # 首次：建 Pages 项目、生成密码、设到 Cloudflare，并上传一次
@@ -171,6 +184,7 @@ src/dca_compass/
   publish.py            dca-publish：上传到 Cloudflare Pages
   site/_middleware.js   私有站点的密码门
   schedule.py           dca-schedule：每日定时任务
+  cloudsync.py          dca-sync：和私有数据仓库同步（云端运行）
   quality.py            行情写入前的质量检查和覆盖保护
   alerts.py             回撤提醒期、提醒事后表现、每日提醒日志
   backup.py             dca-backup：数据库备份与恢复

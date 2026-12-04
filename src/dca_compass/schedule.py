@@ -7,7 +7,12 @@ launchd 每小时叫醒一次 `dca-schedule run`（Mac 睡眠时错过的，醒�
 每次醒来还会检查站点密码：用满 3 天且邮件已设置，就运行 dca-publish --rotate（换密码、上传、发邮件）；
 失败下个小时重试，同一天只通知一次。
 
-日志在 data/schedule/logs/，最近一次状态在 data/schedule/status.json；失败时弹 macOS 通知，页面顶部也会列出来。
+日志在 data/schedule/logs/，最近一次状态在 data/schedule/status.json（换密码的状态在 rotate.json）；
+失败时弹 macOS 通知，页面顶部也会列出来。
+
+云端运行（2026-12-04 起，cloudsync.py）：data 目录是私有数据仓库的检出（有 data/cloud.json）时，每日任务由
+GitHub 云端机器跑（.github/workflows/cloud-daily.yml），Mac 上这个每小时的任务只做两件事：拉取最新数据重建本机数据库
+（给 Streamlit 看板用），和到期换站点密码（Gmail 应用专用密码只在 Mac 的钥匙串里）。
 """
 
 from __future__ import annotations
@@ -42,6 +47,11 @@ def status_file() -> Path:
     return root() / "status.json"
 
 
+def rotate_status_file() -> Path:
+    """换密码的状态单独放：只在 Mac 上写，不进数据仓库，免得和云端写的 status.json 冲突。"""
+    return root() / "rotate.json"
+
+
 def agent_path() -> Path:
     return Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 
@@ -66,11 +76,20 @@ def load_status() -> dict:
         return {}
 
 
-def save_status(status: dict) -> None:
-    status_file().parent.mkdir(parents=True, exist_ok=True)
-    tmp = status_file().with_suffix(".tmp")
+def save_status(status: dict, path: Path | None = None) -> None:
+    path = path or status_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(status_file())
+    tmp.replace(path)
+
+
+def load_rotate_status() -> dict:
+    try:
+        return json.loads(rotate_status_file().read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        old = load_status()  # 2026-12-04 之前记在 status.json 里
+        return {k: old[k] for k in ("last_rotate", "rotate_error", "rotate_error_day") if k in old}
 
 
 def is_due(status: dict, target: date) -> bool:
@@ -84,9 +103,15 @@ def steps() -> list[tuple[str, list[str]]]:
     py = [sys.executable, "-m"]
     out = [("备份数据", py + ["dca_compass.backup", "create"]),   # 先备份，更新出问题时可以恢复
            ("更新行情", py + ["dca_compass.update"]), ("生成页面", py + ["dca_compass.report"])]
-    if password_file().exists():
+    if password_file().exists() or cloud_deploy():
         out.append(("上传站点", py + ["dca_compass.publish", "--deploy", "--no-render"]))
     return out
+
+
+def cloud_deploy() -> bool:
+    """云端机器上没有密码文件，但站点密码早已设在 Cloudflare：有 API 令牌就上传。"""
+    from .cloudsync import on_runner
+    return on_runner() and bool(os.environ.get("CLOUDFLARE_API_TOKEN"))
 
 
 def _env(extra: dict | None = None) -> dict:
@@ -116,6 +141,8 @@ def run_step(cmd: list[str], log, extra: dict | None = None, timeout: float = ST
 
 
 def notify(title: str, message: str) -> None:
+    if sys.platform != "darwin":  # 云端机器上没有通知；结果写在运行记录里
+        return
     text = message.replace("\\", "\\\\").replace('"', '\\"')
     subprocess.run(["osascript", "-e", f'display notification "{text}" with title "{title}"'],
                    check=False, capture_output=True)
@@ -124,7 +151,14 @@ def notify(title: str, message: str) -> None:
 def run(now: datetime | None = None, force: bool = False, runner=run_step, notifier=notify,
         step_list=None, rotation_due=None) -> int:
     now = now or datetime.now(tz=NY)
+    from . import cloudsync
+    if cloudsync.enabled() and not cloudsync.on_runner():
+        # 云端负责每日任务；Mac 只拉取数据、到期换密码
+        code = cloudsync.pull(log=lambda m: None)
+        return run_rotation(now, runner, notifier, rotation_due) or code
     code = run_daily(now, force, runner, notifier, step_list)
+    if cloudsync.on_runner():
+        return code
     return run_rotation(now, runner, notifier, rotation_due) or code
 
 
@@ -139,23 +173,23 @@ def run_rotation(now: datetime, runner=run_step, notifier=notify, due=None) -> i
         return 0
     logs = root() / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    log_path = logs / f"{now.astimezone(NY):%Y-%m-%d}.log"
+    log_path = logs / f"mac-{now.astimezone(NY):%Y-%m-%d}.log"
     with open(log_path, "a", encoding="utf-8") as log:
         log.write(f"\n===== {datetime.now():%Y-%m-%d %H:%M:%S}（本机时间）更换站点密码 =====\n")
         log.flush()
         code = runner([sys.executable, "-m", "dca_compass.publish", "--rotate"], log, {})
         log.write(f"--- 更换密码 退出码 {code}\n")
-    status = load_status()
+    status = load_rotate_status()
     today = datetime.now().date().isoformat()
     if code:
         first_today = status.get("rotate_error_day") != today
         status.update(rotate_error=f"更换站点密码失败（退出码 {code}）", rotate_error_day=today)
-        save_status(status)
+        save_status(status, rotate_status_file())
         if first_today:
             notifier("DCA Compass 定时任务", f"更换站点密码失败，旧密码仍有效，下个小时重试。日志：data/schedule/logs/{log_path.name}")
         return 1
     status.update(last_rotate=datetime.now().isoformat(timespec="seconds"), rotate_error=None, rotate_error_day=None)
-    save_status(status)
+    save_status(status, rotate_status_file())
     return 0
 
 
@@ -258,6 +292,10 @@ def show_status(now: datetime | None = None) -> None:
     loaded = _launchctl("print", f"gui/{os.getuid()}/{LABEL}").returncode == 0
     print(f"定时任务：{'已安装并加载' if loaded else ('已安装但未加载' if agent_path().exists() else '未安装')}")
     s = load_status()
+    r = load_rotate_status()
+    from . import cloudsync
+    if cloudsync.enabled():
+        print("云端运行已启用：每日任务在 GitHub 云端跑，Mac 只拉取数据和换密码（dca-sync status 看同步情况）")
     target = target_session(now)
     print(f"当前目标交易日：{target}（{'已完成' if not is_due(s, target) else '待运行'}）")
     print(f"上次运行：{s.get('last_run', '—')}  上次成功：{s.get('last_success', '—')}")
@@ -265,9 +303,9 @@ def show_status(now: datetime | None = None) -> None:
     age = publish.password_age_days()
     if age is not None:
         print(f"站点密码已用 {age:.1f} 天（满 {publish.ROTATE_DAYS} 天自动更换"
-              f"{'并发邮件' if mail.address() else '：未设置邮件，不会自动换'}）  上次自动更换：{s.get('last_rotate', '—')}")
-    if s.get("rotate_error"):
-        print(f"换密码失败：{s['rotate_error']}")
+              f"{'并发邮件' if mail.address() else '：未设置邮件，不会自动换'}）  上次自动更换：{r.get('last_rotate', '—')}")
+    if r.get("rotate_error"):
+        print(f"换密码失败：{r['rotate_error']}")
     if s.get("last_error"):
         print(f"上次失败：{s['last_error']}  日志：data/schedule/logs/{s.get('last_log', '')}")
 

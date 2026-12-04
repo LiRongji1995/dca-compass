@@ -222,7 +222,8 @@ def main() -> None:
         parser.print_help()
         return
 
-    if args.new_password or not password_file().exists():
+    from .schedule import cloud_deploy
+    if args.new_password or not (password_file().exists() or cloud_deploy()):
         if not args.new_password:
             sys.exit("还没有密码：先运行 dca-publish --new-password（会顺带上传一次页面）")
         if ensure_project(project):
