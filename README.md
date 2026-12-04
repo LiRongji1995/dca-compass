@@ -11,6 +11,20 @@
 - 回撤提醒：距 52 周高点回撤或 PE 分位达到阈值时标出
 - 静态页面：可上传到 Cloudflare Pages 私有站点，手机上看（有密码门）；另有本机 Streamlit 看板
 
+## 不在 iCloud 同步
+
+项目放在“文稿”文件夹里，而“文稿”开着 iCloud 同步。iCloud 同步 SQLite 数据库、git 仓库和 Python 环境时会产生
+带“ 2”的冲突副本，甚至损坏文件，所以这三样都不让 iCloud 同步，备份也不放 iCloud（2026-12-04 决定）：
+
+| 路径 | 实际位置 | 说明 |
+|---|---|---|
+| `data` | `data.nosync/` | 数据库、页面、备份、日志、站点密码 |
+| `.git` | `.git.nosync/` | `.git` 是一行 `gitdir: .git.nosync` 的指向文件，git 原生支持 |
+| `.venv` | `.venv.nosync/` | Python 环境 |
+
+iCloud 不同步名字以 `.nosync` 结尾的文件和文件夹；`data`、`.venv` 是指向它们的链接，命令和定时任务的路径都不变。
+在新电脑上克隆后，按下面的“安装”做即可；如果新位置也在 iCloud 里，照这张表重做一次。
+
 ## 安装
 
 需要 [uv](https://docs.astral.sh/uv/)。uv 会自动下载合适的 Python（3.11+），不影响系统 Python。

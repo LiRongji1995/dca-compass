@@ -1,11 +1,14 @@
-# 本地数据与个人记录
+# 本地数据与个人记录（data 是指向 data.nosync 的链接，见 README“不在 iCloud 同步”）
+data
 data/
+*.nosync
 config/transactions.csv
 config/*.local.yaml
 
 # Python
 __pycache__/
 *.py[cod]
+.venv
 .venv/
 .pytest_cache/
 *.egg-info/
